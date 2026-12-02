@@ -65,10 +65,12 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-      - name: 检查目标机 .env
+      - name: 部署前预检
         if: steps.gate.outputs.ready == 'true'
         run: |
           ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" "
+            test -d $DEPLOY_PATH/.git || {
+              echo '目标机 $DEPLOY_PATH 尚未克隆仓库：首次部署请先用部署账号执行 git clone <仓库地址> $DEPLOY_PATH，再触发本流水线'; exit 1; }
             test -f $DEPLOY_PATH/deploy/.env || {
               echo '目标机缺少 $DEPLOY_PATH/deploy/.env，请先从 deploy/.env.example 复制并填写 CO_FIELD_KEY 与数据库口令'; exit 1; }
             grep -q '^CO_FIELD_KEY=.' $DEPLOY_PATH/deploy/.env || {
