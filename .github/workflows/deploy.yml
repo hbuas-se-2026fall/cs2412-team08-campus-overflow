@@ -5,6 +5,10 @@ on:
     workflows: ["CI"]
     types: [completed]
     branches: [main]
+  pull_request:
+    paths:
+      - "deploy/**"
+      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 permissions:
@@ -37,7 +41,8 @@ jobs:
     name: 部署到目标主机
     runs-on: ubuntu-latest
     needs: [verify-config]
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # 预留流程：只有 CI 在 main 上成功、或手动触发时才真正部署；PR 上只跑上面的配置校验
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     env:
       SSH_HOST: ${{ secrets.DEPLOY_HOST }}
       SSH_USER: ${{ secrets.DEPLOY_USER }}
@@ -60,8 +65,20 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+      - name: 检查目标机 .env
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" "
+            test -f $DEPLOY_PATH/deploy/.env || {
+              echo '目标机缺少 $DEPLOY_PATH/deploy/.env，请先从 deploy/.env.example 复制并填写 CO_FIELD_KEY 与数据库口令'; exit 1; }
+            grep -q '^CO_FIELD_KEY=.' $DEPLOY_PATH/deploy/.env || {
+              echo '目标机 deploy/.env 的 CO_FIELD_KEY 为空，compose 会拒绝启动'; exit 1; }
+          "
       - name: 部署并冒烟
         if: steps.gate.outputs.ready == 'true'
         run: |
           ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" "cd $DEPLOY_PATH && git fetch --depth=1 origin main && git reset --hard origin/main && docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile observability up -d --build"
-          ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" "curl -fsS http://127.0.0.1:8081/actuator/health/readiness"
+          ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" "
+            PORT=\$(sed -n 's/^BACKEND_PORT=//p' $DEPLOY_PATH/deploy/.env | tail -1)
+            curl -fsS http://127.0.0.1:\${PORT:-8080}/actuator/health/readiness
+          "
