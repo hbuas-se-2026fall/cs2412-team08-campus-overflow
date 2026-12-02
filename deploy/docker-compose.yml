@@ -40,6 +40,8 @@ services:
       retries: 20
 
   backend:
+    # 默认现场构建并以固定名打标签；走 GHCR 拉取时把 BACKEND_IMAGE 改成 ghcr.io/<owner>/<repo>-backend:<tag>
+    image: ${BACKEND_IMAGE:-campus-overflow-backend:local}
     build:
       context: ..
       dockerfile: deploy/backend.Dockerfile
@@ -65,6 +67,8 @@ services:
       retries: 30
 
   web:
+    # 同上：默认现场构建，BACKEND_IMAGE / WEB_IMAGE 可在 .env 里覆盖为 registry 镜像
+    image: ${WEB_IMAGE:-campus-overflow-web:local}
     build:
       context: ..
       dockerfile: deploy/frontend.Dockerfile
@@ -87,7 +91,25 @@ services:
     volumes:
       - "./prometheus.yml:/etc/prometheus/prometheus.yml:ro"
       - "./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro"
+    depends_on: [alertmanager]
     ports: ["9090:9090"]
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: co-alertmanager
+    restart: unless-stopped
+    profiles: ["observability"]
+    environment:
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-https://open.feishu.cn/open-apis/bot/v2/hook/placeholder}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        sed "s|__WEBHOOK_URL__|$${ALERT_WEBHOOK_URL}|" /etc/alertmanager/alertmanager.yml > /tmp/alertmanager.yml
+        exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager
+    volumes:
+      - "./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"
+      - "alertmanager-data:/alertmanager"
+    ports: ["9093:9093"]
 
   grafana:
     image: grafana/grafana:11.2.0
@@ -107,3 +129,4 @@ volumes:
   mysql-data:
   redis-data:
   grafana-data:
+  alertmanager-data:

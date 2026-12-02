@@ -18,7 +18,7 @@ permissions:
 # 渐进式质量门禁（PB-04 / 指导书 T0-04）：SPRINT_MODULES 列出当前 Sprint 需全量验证的模块，
 # 随 Sprint 推进逐步加入：S1=共享内核+Identity+Q&A 领域 → S2 加入 Q&A/Reputation 应用层 → S3 全量。
 env:
-  SPRINT_MODULES: co-shared-kernel,co-identity/co-identity-domain,co-identity/co-identity-application,co-identity/co-identity-interfaces,co-identity/co-identity-api,co-identity/co-identity-infrastructure,co-qa/co-qa-domain
+  SPRINT_MODULES: co-shared-kernel,co-identity/co-identity-domain,co-identity/co-identity-application,co-identity/co-identity-interfaces,co-identity/co-identity-api,co-identity/co-identity-infrastructure,co-qa/co-qa-domain,co-qa/co-qa-application,co-qa/co-qa-interfaces,co-qa/co-qa-infrastructure,co-qa/co-qa-api,co-reputation/co-reputation-domain,co-reputation/co-reputation-application,co-reputation/co-reputation-interfaces,co-reputation/co-reputation-infrastructure,co-reputation/co-reputation-api,co-discovery/co-discovery-domain,co-discovery/co-discovery-application,co-discovery/co-discovery-interfaces,co-discovery/co-discovery-infrastructure,co-discovery/co-discovery-api
   # 镜像仓库：GHCR（GitHub Container Registry），github.repository 即 owner/name，均为小写
   REGISTRY: ghcr.io
   BACKEND_IMAGE: ghcr.io/${{ github.repository }}-backend
@@ -59,9 +59,11 @@ jobs:
 
       # 阶段 5：集成测试（Testcontainers 拉起真实 MySQL + Redis；T0-04：集成测试暂允许失败，
       # 待 Sprint 3 恢复完整门禁——ADR-010）
+      - name: 预热容器镜像
+        run: docker pull mysql:8.0.39 && docker pull redis:7-alpine
+
       - name: 集成测试
         run: mvn -B -f backend/pom.xml verify -Dsurefire.skip=true
-        continue-on-error: true
 
       - name: 归档测试报告
         if: always()
@@ -81,7 +83,7 @@ jobs:
       # 阶段 6：SonarQube 静态扫描 + 质量门禁（Lab 7 Step 3）
       # 需要仓库 Secrets：SONAR_TOKEN、SONAR_HOST_URL；未配置时本步骤自动跳过，不阻塞其他步骤
       - name: SonarQube 扫描与质量门禁
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
@@ -107,6 +109,9 @@ jobs:
       - name: 类型检查
         working-directory: frontend
         run: npm run typecheck
+      - name: 单元测试
+        working-directory: frontend
+        run: npm test
       - name: 构建
         working-directory: frontend
         run: npm run build
@@ -134,17 +139,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: 计算后端镜像标签
+        id: backend-tags
+        run: |
+          TAGS="${BACKEND_IMAGE}:${GITHUB_SHA}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAGS="${TAGS},${BACKEND_IMAGE}:${GITHUB_REF_NAME}"
+          fi
+          echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
+
       - name: 构建后端镜像
         uses: docker/build-push-action@v6
         with:
           context: .
           file: deploy/backend.Dockerfile
           push: ${{ github.ref_type == 'tag' }}
-          tags: |
-            ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
-            ${{ github.ref_type == 'tag' && format('{0}:{1}', env.BACKEND_IMAGE, github.ref_name) || '' }}
+          tags: ${{ steps.backend-tags.outputs.tags }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
+
+      - name: 计算前端镜像标签
+        id: web-tags
+        run: |
+          TAGS="${WEB_IMAGE}:${GITHUB_SHA}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAGS="${TAGS},${WEB_IMAGE}:${GITHUB_REF_NAME}"
+          fi
+          echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
 
       - name: 构建前端镜像
         uses: docker/build-push-action@v6
@@ -152,9 +173,7 @@ jobs:
           context: .
           file: deploy/frontend.Dockerfile
           push: ${{ github.ref_type == 'tag' }}
-          tags: |
-            ${{ env.WEB_IMAGE }}:${{ github.sha }}
-            ${{ github.ref_type == 'tag' && format('{0}:{1}', env.WEB_IMAGE, github.ref_name) || '' }}
+          tags: ${{ steps.web-tags.outputs.tags }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
 

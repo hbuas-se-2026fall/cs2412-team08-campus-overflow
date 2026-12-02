@@ -36,7 +36,8 @@
         <owasp-sanitizer.version>20240325.1</owasp-sanitizer.version>
         <jacoco.version>0.8.12</jacoco.version>
         <!-- 领域层行覆盖率门禁（适应度函数 FF-4）。学生版初始为 0，Sprint 4 前应提升到 0.80 -->
-        <domain.coverage.minimum>0</domain.coverage.minimum>
+        <domain.coverage.minimum>0.70</domain.coverage.minimum>
+        <testcontainers.version>1.21.4</testcontainers.version>
         <!-- Lab 7 Step 3：SonarQube 扫描配置（SonarScanner for Maven 不读 sonar-project.properties，只能走 Maven 属性） -->
         <sonar.host.url>http://localhost:9000</sonar.host.url>
         <sonar.projectKey>campus-overflow</sonar.projectKey>
