@@ -3,7 +3,7 @@
 groups:
   - name: campus-overflow-http
     rules:
-      # 指导书 Step5：接口 p95 延迟 > 500ms 持续 2 分钟
+      # 接口 p95 延迟 > 500ms 持续 2 分钟
       - alert: HighLatencyP95
         expr: >
           histogram_quantile(
@@ -17,7 +17,7 @@ groups:
           summary: "接口 {{ $labels.uri }} p95 延迟超过 500ms"
           description: "uri={{ $labels.uri }} method={{ $labels.method }} p95 已超过 0.5s，持续 2 分钟；请查看后端日志与对应接口慢查询。"
 
-      # 指导书 Step5：5xx 错误率 > 1% 持续 2 分钟
+      # 5xx 错误率 > 1% 持续 2 分钟
       - alert: HighFivexxErrorRate
         expr: >
           sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
@@ -32,6 +32,16 @@ groups:
 
   - name: campus-overflow-domain
     rules:
+      # 发件箱积压：待投递事件 >100 持续 5 分钟
+      - alert: OutboxBacklog
+        expr: co_outbox_backlog > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "发件箱积压超过 100 条"
+          description: "co_outbox_backlog={{ $value }}，待投递事件持续偏高；请检查消费者是否正常运行、是否存在事件重复投递。"
+
       # 死信事件：超过最大重试次数进入死信，>0 即需人工介入
       - alert: OutboxDeadLetters
         expr: co_outbox_dead_letters > 0
@@ -42,7 +52,7 @@ groups:
           summary: "发件箱存在死信事件"
           description: "co_outbox_dead_letters={{ $value }}，事件超过最大重试次数；请按发件箱死信流程人工处理后清零重放。"
 
-      # 声誉对账不一致：FF-8，应恒为 0
+      # 声誉对账不一致：账本与余额应恒为 0 偏差
       - alert: ReputationMismatch
         expr: co_reputation_mismatches > 0
         for: 1m
