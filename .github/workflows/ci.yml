@@ -63,6 +63,8 @@ jobs:
         run: docker pull mysql:8.0.39 && docker pull redis:7-alpine
 
       - name: 集成测试
+        env:
+          DOCKER_API_VERSION: "1.44"
         run: mvn -B -f backend/pom.xml verify -Dsurefire.skip=true
 
       - name: 归档测试报告
