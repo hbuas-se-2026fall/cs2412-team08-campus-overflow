@@ -65,7 +65,7 @@ public class LeaderboardService {
 <span class="fc bfc" id="L65" title="All 2 branches covered.">        for (var en : entries) {</span>
 <span class="fc" id="L66">            var u = users.get(en.userId());</span>
 <span class="fc" id="L67">            result.add(new LeaderboardEntryView(rank++, en.userId(),</span>
-<span class="fc bfc" id="L68" title="All 6 branches covered.">                    u != null ? u.displayName() : &quot;&quot;, u != null &amp;&amp; u.verified(), en.score()));</span>
+<span class="pc bpc" id="L68" title="1 of 6 branches missed.">                    u != null ? u.displayName() : &quot;&quot;, u != null &amp;&amp; u.verified(), en.score()));</span>
 <span class="fc" id="L69">        }</span>
 <span class="fc" id="L70">        return result;</span>
     }

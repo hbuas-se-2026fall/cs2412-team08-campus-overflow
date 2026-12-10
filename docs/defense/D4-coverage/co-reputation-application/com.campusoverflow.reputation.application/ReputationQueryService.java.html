@@ -37,7 +37,7 @@ public class ReputationQueryService {
 <span class="fc" id="L37">                .orElseThrow(() -&gt; new NotFoundException(&quot;REP-4001&quot;, &quot;声誉账户不存在&quot;));</span>
 <span class="fc" id="L38">        UserSummary user = identity.findUser(userId).orElse(null);</span>
 <span class="fc bfc" id="L39" title="All 2 branches covered.">        String displayName = user != null ? user.displayName() : &quot;&quot;;</span>
-<span class="fc bfc" id="L40" title="All 4 branches covered.">        boolean self = viewerOrNull != null &amp;&amp; viewerOrNull.userId() == userId;</span>
+<span class="pc bpc" id="L40" title="1 of 4 branches missed.">        boolean self = viewerOrNull != null &amp;&amp; viewerOrNull.userId() == userId;</span>
 <span class="fc bfc" id="L41" title="All 2 branches covered.">        Integer points = self ? acc.availablePoints() : null;</span>
 <span class="fc bfc" id="L42" title="All 2 branches covered.">        Integer frozen = self ? acc.frozenPoints() : null;</span>
 <span class="fc" id="L43">        var badgeViews = badges.findByUser(userId).stream()</span>
