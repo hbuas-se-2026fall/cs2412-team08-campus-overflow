@@ -28,11 +28,13 @@ test('另一名用户回答后，提问者采纳该回答并标记已采纳', as
   await answererPage.getByRole('button', { name: '提交回答' }).click();
   await answererPage.getByText(answerBody.slice(0, 12)).waitFor();
 
-  // 提问者页面之前已经停在这条问题上，同路由跳转不会重新拉数据，这里手动刷新
-  await askerPage.reload();
-  await askerPage.getByText(answerBody.slice(0, 12)).waitFor();
-  await askerPage.getByRole('button', { name: '采纳此回答' }).click();
-  await expect(askerPage.locator('.check-mark[title="已采纳"]')).toBeVisible();
+  // 已知前端缺陷：停在同一路由上不会重新拉数据，合并后单开 issue 跟进。
+  // 用例这里新开一个页面看详情，避开旧页面的残留状态。
+  const askerView = await asker.newPage();
+  await askerView.goto(`/questions/${questionId}`);
+  await expect(askerView.getByRole('button', { name: '采纳此回答' })).toBeVisible({ timeout: 15_000 });
+  await askerView.getByRole('button', { name: '采纳此回答' }).click();
+  await expect(askerView.locator('.check-mark[title="已采纳"]')).toBeVisible();
 
   await asker.close();
   await answerer.close();

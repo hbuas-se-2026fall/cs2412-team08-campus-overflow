@@ -10,33 +10,33 @@
 
 ## 怎么跑
 
-先按根目录 README 把 compose 全栈起来，前端能在浏览器打开。
+先按根目录 README 把 compose 全栈起来，前端能在浏览器打开。compose 默认前端端口是 80，用例默认地址 `http://localhost`。
 
 ```bash
 cd e2e
-# 复用本机 Edge，跳过 chromium 下载
-PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install
+# 跳过 chromium 下载，复用本机浏览器
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
 npm test
 ```
 
-Windows PowerShell 下安装：
+Windows PowerShell：
 
 ```powershell
 $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD="1"
-npm install
+npm ci
 npm test
 ```
 
 前端端口被 `deploy/.env` 改掉时，用环境变量指过去：
 
-```bash
-# Windows PowerShell
+```powershell
 $env:E2E_BASE_URL="http://localhost:8081"; npm test
 ```
 
 ## 几点说明
 
-- 用本机安装的 Edge 跑（`channel: 'msedge'`），不需要再下载 chromium。装依赖时浏览器下载默认跳过。
+- 默认 `channel: 'msedge'`，这条直接跑只适用于 Windows；非 Windows 用 `E2E_CHANNEL=chrome`（或对应浏览器）覆盖，也可以先装好 Playwright 浏览器再跑。
 - 每条用例自己注册账号，账号名带时间戳，不依赖演示种子数据，空库也能跑。
 - 用例串行执行（`workers: 1`），避免同时注册把问题列表搅在一起。
 - 这里只覆盖上面三条主链路；管理员下架、认证、悬赏这类功能不在这批用例里。
+- e2e 目前不在 CI 流水线里，只在本机 compose 环境跑。

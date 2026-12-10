@@ -1,7 +1,10 @@
 import { defineConfig } from '@playwright/test';
 
-// 本机 compose 起来的前端地址；端口被 .env 改掉时用 E2E_BASE_URL 覆盖
-const baseURL = process.env.E2E_BASE_URL || 'http://localhost:8081';
+// compose 默认 WEB_PORT=80；本地 .env 改过端口时用 E2E_BASE_URL 覆盖
+const baseURL = process.env.E2E_BASE_URL || 'http://localhost';
+
+// 默认用本机 Edge；非 Windows 或想换浏览器时用 E2E_CHANNEL 覆盖（如 chrome）
+const channel = process.env.E2E_CHANNEL || 'msedge';
 
 export default defineConfig({
   testDir: './tests',
@@ -11,8 +14,7 @@ export default defineConfig({
   retries: 0,
   use: {
     baseURL,
-    // 复用本机已装的 Edge，不额外下载 chromium
-    channel: 'msedge',
+    channel,
     headless: true,
     actionTimeout: 5_000,
   },
