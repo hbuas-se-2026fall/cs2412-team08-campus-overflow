@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CampusOverflow 覆盖率汇总 · D4</title>
+</head>
+<body style="margin:0;padding:24px;background:#f7f8fa;font-family:'Segoe UI','PingFang SC',Arial,sans-serif;color:#1a1b1c;">
+<div style="max-width:880px;margin:0 auto;background:#fff;border-radius:12px;padding:24px 26px;box-shadow:0 1px 3px rgba(0,0,0,.06);">
+  <h1 style="margin:0 0 6px;font-size:20px;">CampusOverflow 后端覆盖率汇总</h1>
+  <p style="margin:0 0 18px;color:#5b6470;font-size:13px;line-height:1.7;">
+    JaCoCo 0.8.12 · 数据来源 <code>mvn -B test</code> 后执行 <code>mvn jacoco:report</code> · 采集日期 2026-12-10<br>
+    合计（9 个业务模块）行覆盖 <b>92.7%</b>，共 1420/1532 行。
+  </p>
+  <p style="margin:0 0 16px;padding:10px 12px;background:#fdf6e6;border-left:3px solid #e0a53a;border-radius:4px;font-size:13px;line-height:1.7;">
+    <b>排除规则：</b><code>co-bootstrap</code> 为 Spring 装配层（257 行全部是配置与启动代码，无业务逻辑），
+    不纳入覆盖率统计，其正确性由集成测试与手工冒烟覆盖。其余 9 个业务模块全部计入，未做任何按包排除。
+  </p>
+  <table style="width:100%;border-collapse:collapse;font-size:13px;">
+    <thead>
+      <tr style="background:#f2f4f7;">
+        <th style="padding:9px 10px;text-align:left;font-weight:600;border-bottom:1px solid #dfe3e8;">模块</th>
+        <th style="padding:9px 10px;text-align:left;font-weight:600;border-bottom:1px solid #dfe3e8;">行覆盖</th>
+        <th style="padding:9px 10px;text-align:right;font-weight:600;border-bottom:1px solid #dfe3e8;">行 %</th>
+        <th style="padding:9px 10px;text-align:right;font-weight:600;border-bottom:1px solid #dfe3e8;">分支 %</th>
+        <th style="padding:9px 10px;text-align:right;font-weight:600;border-bottom:1px solid #dfe3e8;">已覆盖/总行</th>
+      </tr>
+    </thead>
+    <tbody>
+<tr><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-family:Consolas,monospace;font-size:13px;"><a href="co-identity-application/index.html" style="color:#1a4f8f;text-decoration:none;">co-identity-application</a></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;width:190px;"><div style="background:#eef0f3;border-radius:4px;height:10px;width:100%;"><div style="background:#3f7fd0;height:10px;border-radius:4px;width:99.5%;"></div></div></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">99.5%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">88.9%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:12px;color:#5b6470;text-align:right;">191/192</td></tr>
+<tr><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-family:Consolas,monospace;font-size:13px;"><a href="co-qa-domain/index.html" style="color:#1a4f8f;text-decoration:none;">co-qa-domain</a></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;width:190px;"><div style="background:#eef0f3;border-radius:4px;height:10px;width:100%;"><div style="background:#3f7fd0;height:10px;border-radius:4px;width:99.0%;"></div></div></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">99.0%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">92.5%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:12px;color:#5b6470;text-align:right;">206/208</td></tr>
+<tr><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-family:Consolas,monospace;font-size:13px;"><a href="co-qa-application/index.html" style="color:#1a4f8f;text-decoration:none;">co-qa-application</a></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;width:190px;"><div style="background:#eef0f3;border-radius:4px;height:10px;width:100%;"><div style="background:#3f7fd0;height:10px;border-radius:4px;width:98.7%;"></div></div></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">98.7%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">81.7%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:12px;color:#5b6470;text-align:right;">294/298</td></tr>
+<tr><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-family:Consolas,monospace;font-size:13px;"><a href="co-shared-kernel/index.html" style="color:#1a4f8f;text-decoration:none;">co-shared-kernel</a></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;width:190px;"><div style="background:#eef0f3;border-radius:4px;height:10px;width:100%;"><div style="background:#3f7fd0;height:10px;border-radius:4px;width:98.4%;"></div></div></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">98.4%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">90.6%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:12px;color:#5b6470;text-align:right;">60/61</td></tr>
+<tr><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-family:Consolas,monospace;font-size:13px;"><a href="co-discovery-application/index.html" style="color:#1a4f8f;text-decoration:none;">co-discovery-application</a></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;width:190px;"><div style="background:#eef0f3;border-radius:4px;height:10px;width:100%;"><div style="background:#3f7fd0;height:10px;border-radius:4px;width:92.6%;"></div></div></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">92.6%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">77.8%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:12px;color:#5b6470;text-align:right;">126/136</td></tr>
+<tr><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-family:Consolas,monospace;font-size:13px;"><a href="co-reputation-application/index.html" style="color:#1a4f8f;text-decoration:none;">co-reputation-application</a></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;width:190px;"><div style="background:#eef0f3;border-radius:4px;height:10px;width:100%;"><div style="background:#3f7fd0;height:10px;border-radius:4px;width:91.7%;"></div></div></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">91.7%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">90.0%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:12px;color:#5b6470;text-align:right;">210/229</td></tr>
+<tr><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-family:Consolas,monospace;font-size:13px;"><a href="co-reputation-domain/index.html" style="color:#1a4f8f;text-decoration:none;">co-reputation-domain</a></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;width:190px;"><div style="background:#eef0f3;border-radius:4px;height:10px;width:100%;"><div style="background:#3f7fd0;height:10px;border-radius:4px;width:89.3%;"></div></div></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">89.3%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">91.7%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:12px;color:#5b6470;text-align:right;">142/159</td></tr>
+<tr><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-family:Consolas,monospace;font-size:13px;"><a href="co-discovery-domain/index.html" style="color:#1a4f8f;text-decoration:none;">co-discovery-domain</a></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;width:190px;"><div style="background:#eef0f3;border-radius:4px;height:10px;width:100%;"><div style="background:#3f7fd0;height:10px;border-radius:4px;width:79.6%;"></div></div></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">79.6%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">68.9%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:12px;color:#5b6470;text-align:right;">74/93</td></tr>
+<tr><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-family:Consolas,monospace;font-size:13px;"><a href="co-identity-domain/index.html" style="color:#1a4f8f;text-decoration:none;">co-identity-domain</a></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;width:190px;"><div style="background:#eef0f3;border-radius:4px;height:10px;width:100%;"><div style="background:#3f7fd0;height:10px;border-radius:4px;width:75.0%;"></div></div></td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">75.0%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:13px;text-align:right;">66.3%</td><td style="padding:8px 10px;border-bottom:1px solid #e6e8eb;font-size:12px;color:#5b6470;text-align:right;">117/156</td></tr>
+    </tbody>
+  </table>
+  <p style="margin:18px 0 0;color:#5b6470;font-size:12px;line-height:1.8;">
+    点击模块名可进入该模块的 JaCoCo 明细报告（按包、按类钻取）。<br>
+    门禁阈值 <code>domain.coverage.minimum=0.70</code>：qa-domain 99.0%、reputation-domain 89.3%、discovery-domain 79.6%、identity-domain 75.0%，四个领域模块均达标。
+  </p>
+</div>
+</body>
+</html>

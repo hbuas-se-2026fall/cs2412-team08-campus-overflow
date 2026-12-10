@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReputationQueryService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Reputation 声誉与激励 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.reputation.application</a> &gt; <span class="el_source">ReputationQueryService.java</span></div><h1>ReputationQueryService.java</h1><pre class="source lang-java linenums">package com.campusoverflow.reputation.application;
+
+import com.campusoverflow.identity.api.IdentityApi;
+import com.campusoverflow.identity.api.UserSummary;
+import com.campusoverflow.reputation.domain.BadgeRepository;
+import com.campusoverflow.reputation.domain.LedgerEntry;
+import com.campusoverflow.reputation.domain.LedgerRepository;
+import com.campusoverflow.reputation.domain.ReputationAccount;
+import com.campusoverflow.reputation.domain.ReputationAccountRepository;
+import com.campusoverflow.shared.domain.ForbiddenException;
+import com.campusoverflow.shared.domain.NotFoundException;
+import com.campusoverflow.shared.page.PageRequest;
+import com.campusoverflow.shared.page.PageResult;
+import com.campusoverflow.shared.security.Actor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+public class ReputationQueryService {
+
+    private final ReputationAccountRepository accounts;
+    private final LedgerRepository ledger;
+    private final BadgeRepository badges;
+    private final IdentityApi identity;
+
+    public ReputationQueryService(ReputationAccountRepository accounts, LedgerRepository ledger,
+<span class="fc" id="L28">                                  BadgeRepository badges, IdentityApi identity) {</span>
+<span class="fc" id="L29">        this.accounts = accounts;</span>
+<span class="fc" id="L30">        this.ledger = ledger;</span>
+<span class="fc" id="L31">        this.badges = badges;</span>
+<span class="fc" id="L32">        this.identity = identity;</span>
+<span class="fc" id="L33">    }</span>
+
+    public ReputationProfileView profile(long userId, Actor viewerOrNull) {
+<span class="fc" id="L36">        ReputationAccount acc = accounts.findByUserId(userId)</span>
+<span class="fc" id="L37">                .orElseThrow(() -&gt; new NotFoundException(&quot;REP-4001&quot;, &quot;声誉账户不存在&quot;));</span>
+<span class="fc" id="L38">        UserSummary user = identity.findUser(userId).orElse(null);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        String displayName = user != null ? user.displayName() : &quot;&quot;;</span>
+<span class="fc bfc" id="L40" title="All 4 branches covered.">        boolean self = viewerOrNull != null &amp;&amp; viewerOrNull.userId() == userId;</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        Integer points = self ? acc.availablePoints() : null;</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        Integer frozen = self ? acc.frozenPoints() : null;</span>
+<span class="fc" id="L43">        var badgeViews = badges.findByUser(userId).stream()</span>
+<span class="fc" id="L44">                .map(b -&gt; new ReputationProfileView.BadgeView(</span>
+<span class="fc" id="L45">                        b.type().name(), b.type().displayName(), b.type().description(), b.awardedAt()))</span>
+<span class="fc" id="L46">                .toList();</span>
+<span class="fc" id="L47">        return new ReputationProfileView(userId, displayName, acc.reputation(), points, frozen, badgeViews);</span>
+    }
+
+    /** 声誉流水属于个人数据：仅本人与管理员可查看。 */
+    public PageResult&lt;LedgerEntryView&gt; ledger(long userId, Actor viewer, PageRequest page) {
+<span class="fc bfc" id="L52" title="All 4 branches covered.">        if (viewer.userId() != userId &amp;&amp; !viewer.role().name().equals(&quot;ADMIN&quot;)) {</span>
+<span class="fc" id="L53">            throw new ForbiddenException(&quot;REP-3002&quot;, &quot;只能查看自己的声誉流水&quot;);</span>
+        }
+<span class="fc" id="L55">        PageResult&lt;LedgerEntry&gt; entries = ledger.findByUser(userId, page);</span>
+<span class="fc" id="L56">        return entries.map(e -&gt; new LedgerEntryView(e.id(), e.reason().name(), e.reason().label(),</span>
+<span class="fc" id="L57">                e.delta(), e.refType(), e.refId(), e.createdAt()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
