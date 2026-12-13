@@ -205,7 +205,7 @@ export function QuestionDetailPage() {
             {bounty && <BountyBar bounty={bounty} />}
             <CommentList comments={q.comments} targetType="QUESTION" targetId={q.id} onDone={load} canComment={!!me} />
             <div className="actions">
-              {canManage && !q.acceptedAnswerId && (
+              {canManage && !q.acceptedAnswerId && bounty?.status !== 'OPEN' && (
                 <button className="link" onClick={() => setBountyOpen(true)}>发起悬赏</button>
               )}
               {q.permissions.canEdit && !editingQuestion && (
@@ -358,7 +358,7 @@ function BountyBar({ bounty }: { bounty: BountyView }) {
     <div className={`bounty-bar ${bounty.status.toLowerCase()}`}>
       <span className="bounty-points">悬赏 {bounty.points} 分</span>
       <span className="bounty-meta">{text}</span>
-      <span className="bounty-meta">发起人 {bounty.sponsorName}</span>
+      <span className="bounty-meta">发起人 {bounty.sponsorName || '已注销用户'}</span>
     </div>
   );
 }
