@@ -61,3 +61,10 @@ export interface CourseMember { userId: number; displayName: string; role: 'STUD
 export interface LedgerEntry {
   id: number; reason: string; reasonLabel: string; delta: number; refType: string; refId: number; createdAt: string;
 }
+
+/** 悬赏（对应后端 BountyView），status 取值 OPEN / AWARDED / EXPIRED。 */
+export interface BountyView {
+  id: number; questionId: number; sponsorId: number; sponsorName: string; points: number;
+  status: 'OPEN' | 'AWARDED' | 'EXPIRED'; createdAt: string; expiresAt: string;
+  winnerId?: number; answerId?: number;
+}
