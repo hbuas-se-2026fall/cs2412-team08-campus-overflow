@@ -5,7 +5,7 @@ import { useAuth } from '../auth';
 import { ErrorBox, SkeletonList } from '../components/States';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 import { highlightCode } from '../lib/highlight';
-import type { QuestionDetail, RelatedQuestion } from '../types';
+import type { BountyView, QuestionDetail, RelatedQuestion } from '../types';
 
 export function QuestionDetailPage() {
   const { id } = useParams();
@@ -29,16 +29,22 @@ export function QuestionDetailPage() {
   const [qBody, setQBody] = useState('');
   const [qTags, setQTags] = useState('');
   const [qTab, setQTab] = useState<'edit' | 'preview'>('edit');
+  const [bounty, setBounty] = useState<BountyView | null>(null);
+  const [bountyOpen, setBountyOpen] = useState(false);
+  const [bountyPoints, setBountyPoints] = useState(50);
+  const [bountyDays, setBountyDays] = useState(7);
+  const [savingBounty, setSavingBounty] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const loadSeq = useRef(0);
 
   const load = useCallback(() => {
     const seq = ++loadSeq.current;
     setLoading(true);
-    api.question(questionId)
-      .then((r) => {
+    Promise.all([api.question(questionId), api.bountyOf(questionId).catch(() => undefined)])
+      .then(([r, b]) => {
         if (seq !== loadSeq.current) return;
         setQ(r);
+        setBounty(b ?? null);
         setError('');
       })
       .catch((e) => {
@@ -128,7 +134,30 @@ export function QuestionDetailPage() {
       .catch((e) => setError(e.message));
   };
 
+  const submitBounty = async () => {
+    if (!Number.isInteger(bountyPoints) || bountyPoints < 10 || bountyPoints > 500) {
+      setError('悬赏积分需为 10–500 的整数');
+      return;
+    }
+    if (!Number.isInteger(bountyDays) || bountyDays < 1 || bountyDays > 14) {
+      setError('有效天数需为 1–14 的整数');
+      return;
+    }
+    setSavingBounty(true);
+    try {
+      await api.bounty(q.id, bountyPoints, bountyDays);
+      setBountyOpen(false);
+      setError('');
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSavingBounty(false);
+    }
+  };
+
   return (
+    <>
     <div className="layout">
       <article ref={bodyRef}>
         {editingQuestion ? (
@@ -173,14 +202,11 @@ export function QuestionDetailPage() {
           <div className="body">
             <div dangerouslySetInnerHTML={{ __html: q.bodyHtml }} />
             <div className="tagrow">{q.tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>
+            {bounty && <BountyBar bounty={bounty} />}
             <CommentList comments={q.comments} targetType="QUESTION" targetId={q.id} onDone={load} canComment={!!me} />
             <div className="actions">
-              {canManage && (
-                <button className="link" onClick={() => {
-                  const points = Number(prompt('悬赏积分（10–500）', '50'));
-                  if (points) act(() => api.bounty(q.id, points, 7));
-                }}>发起悬赏
-                </button>
+              {canManage && !q.acceptedAnswerId && bounty?.status !== 'OPEN' && (
+                <button className="link" onClick={() => setBountyOpen(true)}>发起悬赏</button>
               )}
               {q.permissions.canEdit && !editingQuestion && (
                 <button className="link" onClick={() => {
@@ -295,6 +321,44 @@ export function QuestionDetailPage() {
           {related.length === 0 && <li className="muted">暂无</li>}
         </ul>
       </aside>
+    </div>
+
+    {bountyOpen && (
+      <div className="modal-mask" onClick={() => setBountyOpen(false)}>
+        <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <h3>发起悬赏</h3>
+          <p className="muted">积分从你的可用悬赏积分中冻结，采纳回答后转给回答者；到期未采纳自动退回。</p>
+          <label>悬赏积分（10–500）
+            <input type="number" min={10} max={500} value={bountyPoints}
+                   onChange={(e) => setBountyPoints(Number(e.target.value))} />
+          </label>
+          <label>有效天数（1–14）
+            <input type="number" min={1} max={14} value={bountyDays}
+                   onChange={(e) => setBountyDays(Number(e.target.value))} />
+          </label>
+          <div className="actions">
+            <button className="primary" disabled={savingBounty} onClick={submitBounty}>
+              {savingBounty ? '提交中…' : '确认发起'}
+            </button>
+            <button onClick={() => setBountyOpen(false)}>取消</button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
+  );
+}
+
+function BountyBar({ bounty }: { bounty: BountyView }) {
+  const daysLeft = Math.max(0, Math.ceil((new Date(bounty.expiresAt).getTime() - Date.now()) / 86_400_000));
+  const text = bounty.status === 'OPEN'
+    ? `进行中 · 还剩 ${daysLeft} 天`
+    : bounty.status === 'AWARDED' ? '已结算给最佳回答' : '已到期，积分已退回';
+  return (
+    <div className={`bounty-bar ${bounty.status.toLowerCase()}`}>
+      <span className="bounty-points">悬赏 {bounty.points} 分</span>
+      <span className="bounty-meta">{text}</span>
+      <span className="bounty-meta">发起人 {bounty.sponsorName || '已注销用户'}</span>
     </div>
   );
 }

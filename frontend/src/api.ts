@@ -1,5 +1,5 @@
 import type {
-  AdminUser, Course, CourseMember, LeaderboardEntry, LedgerEntry, Me, Notification, Page, QuestionDetail,
+  AdminUser, BountyView, Course, CourseMember, LeaderboardEntry, LedgerEntry, Me, Notification, Page, QuestionDetail,
   QuestionSummary, RelatedQuestion, ReputationProfile, SearchResult,
 } from './types';
 
@@ -82,6 +82,8 @@ export const api = {
     get<Page<LedgerEntry>>(`/v1/users/${userId}/reputation/ledger?page=${page}&size=${size}`),
   bounty: (questionId: number, points: number, days: number) =>
     request<{ id: number }>('POST', `/v1/questions/${questionId}/bounty`, { points, days }),
+  bountyOf: (questionId: number) =>
+    get<BountyView | undefined>(`/v1/questions/${questionId}/bounty`),
 
   updateProfile: (body: { displayName: string; email: string }) =>
     request<Me>('PUT', '/v1/auth/profile', body),

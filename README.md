@@ -1,7 +1,7 @@
 # CampusOverflow · Team 08（Java / Spring Boot 3）
 
 > 校园问答平台：提问、回答、投票、采纳、声誉、悬赏、搜索、通知。
-> 从课程骨架出发，五个 Sprint 做到可运行交付。当前状态：**`v1.0.0` 已发布，`main` 上全链路可跑**。
+> 从课程骨架出发，五个 Sprint 做到可运行交付。当前状态：**`v1.0-final` 已冻结，`main` 上全链路可跑**。
 > 所有变更走 PR 合入 `main`，分支保护要求 1 名非作者批准。
 
 [![CI](https://github.com/hbuas-se-2026fall/cs2412-team08-campus-overflow/actions/workflows/ci.yml/badge.svg)](https://github.com/hbuas-se-2026fall/cs2412-team08-campus-overflow/actions/workflows/ci.yml)
@@ -15,7 +15,7 @@
 | 测试 | 264 个测试方法（261 个 `@Test` + 3 个 `@ParameterizedTest`），本地 263 例通过、0 失败 | 集成测试另计，无 Docker 时按设计跳过，CI 上真跑 |
 | 文档 | 73 个文件：57 份 Markdown、8 个 feature、5 张图、2 份 PDF、1 个 CSV，13 个一级目录 | 入口见 [docs/00-导航.md](docs/00-导航.md) |
 | 决策 | 11 条 ADR | 每条含背景、决策、后果与被否决方案 |
-| 发布 | `v1.0.0` + GHCR 双镜像 + Release | 后端、前端镜像由标签事件构建并推送 |
+| 发布 | `v1.0-final` + GHCR 双镜像 + Release | 后端、前端镜像由标签事件构建并推送 |
 
 ## 一次请求怎么走
 
@@ -39,16 +39,27 @@ Spring Boot 单进程（co-bootstrap）
 
 ## 三分钟跑起来
 
-**路线 A：只想看效果**（需要 Docker，一条命令起全栈）
+**路线 A：只想看效果**（需要 Docker，根目录一条命令起全栈）
 
 ```bash
-cp deploy/.env.example deploy/.env
-# 编辑 deploy/.env：填 CO_FIELD_KEY（生成命令在文件注释里），演示想要种子数据就把 SPRING_PROFILES 改成 prod,demo
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile observability up -d --build
-# 前端 http://localhost    后端 http://localhost:8080    监控 http://localhost:3000
+docker compose up -d --build
+# 前端 http://localhost    后端 http://localhost:8080
 ```
 
-`CO_FIELD_KEY` 没填会直接启动失败，这是 compose 的必填校验，不是 bug——避免带着示例密钥上线。
+不用先写 `.env`：根 compose 默认 `dev,demo`，空库起来后自动写入 20 个问题、5 类标签、3 类账号，前端首页直接有内容。要换端口或按生产口径跑，把 `.env.example` 复制成 `.env` 再改：
+
+```bash
+copy .env.example .env      # PowerShell；Linux/macOS 用 cp
+```
+
+`prod` 段缺 `CO_FIELD_KEY` 会直接启动失败，这是故意的快速失败，不是 bug；`.env.example` 里写了生成命令。
+
+监控三件套不在根 compose 里，要一起起用 `deploy/` 那份：
+
+```bash
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile observability up -d
+# 监控 http://localhost:3000    告警 http://localhost:9093
+```
 
 **路线 B：要改代码**
 
@@ -70,7 +81,7 @@ npm ci && npm run dev                                 # http://localhost:5173
 | profile | 账号 | 库 |
 | --- | --- | --- |
 | `dev` | 没有预置账号，只能走注册接口自建学生 | 干净 |
-| `dev,demo` | 6 个预置账号 + 1 门课 + 3 个问题 + 完整互动链路 | 会被种子数据填充 |
+| `dev,demo` | 6 个预置账号 + 1 门课 + 20 个问题 + 完整互动链路 | 会被种子数据填充 |
 
 ## 演示账号
 
@@ -107,6 +118,7 @@ npm ci && npm run dev                                 # http://localhost:5173
 | `v0.3.0` | 11-18 | 声誉与激励收口 | 打在当日最后一个提交，不是特性验收点 |
 | `v0.9.0` | 11-19 | 内容发现收口 | 早于特性合入日，属于补打 |
 | `v1.0.0` | 12-02 | 最终交付 | 质量门禁全部生效、集成测试在 CI 真跑、`mvn verify` 全绿后打 |
+| `v1.0-final` | 12-14 | 答辩冻结 | 根目录 `docker compose up -d --build` 一键启动、种子补到 20 题 5 类标签、README 口径对齐后打；此后只修缺陷 |
 | `v0.2.0` | 缺 | — | Sprint 1 代码写完但 PR 拖到 11-18 才合，闭环顺延 |
 
 `v0.2.0` 的缺口如实留着，不补打一个假时间点的标签——过程记录见 [docs/scrum/](docs/scrum/)。
@@ -117,7 +129,7 @@ npm ci && npm run dev                                 # http://localhost:5173
 | --- | --- |
 | `backend/` | 27 个 Maven 模块，六模块 × 五层 |
 | `frontend/` | React 18 + TS + Vite + antd + TanStack Query + zustand，11 个页面 |
-| `deploy/` | Dockerfile、compose（含 observability profile）、Nginx、Prometheus、Grafana、Alertmanager |
+| `deploy/` | Dockerfile、compose（含 observability profile）、Nginx、Prometheus、Grafana、Alertmanager；根目录 `docker-compose.yml` 是给验收用的精简版 |
 | `docs/ddd/` | 上下文映射、事件风暴、45 条术语、聚合清单 |
 | `docs/adr/` | 11 条架构决策 |
 | `docs/scrum/` | Sprint 0–4 逐份记录 + 会议材料 |
