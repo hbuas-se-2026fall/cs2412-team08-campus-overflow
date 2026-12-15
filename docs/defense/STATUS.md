@@ -2,10 +2,10 @@
 
 - 仓库：`hbuas-se-2026fall/cs2412-team08-campus-overflow`（主干 `main`）
 - 核查负责人：张嘉雨（`ember216`）
-- 第一版：2026-12-09 20:00；计划收口截止：2026-12-12；最近复查：2026-12-14
+- 第一版：2026-12-09 20:00；计划收口截止：2026-12-12；最近复查：2026-12-15
 - 状态图例：✓ 已完成 ｜ 部分 / 进行中 ｜ ✗ 未开始 ｜ 无（未到期 / 暂无产物）｜ — 核查项不评级
 
-> 本台账按「材料与负责人 / 时间线」收口，每条标注现状证据与缺口；收口期内每日 20:00 复核，12-12 清零。12-14 复查尚未清零，答辩前再集中刷新一次并贴群。
+> 本台账按「材料与负责人 / 时间线」收口，每条标注现状证据与缺口；收口期内每日 20:00 复核，12-12 清零。12-15 复查尚未清零，答辩前再集中刷新一次并贴群。
 
 ## 一、主台账
 
@@ -15,14 +15,14 @@
 | 前置 B | `e2e/` 三条主链路 | 王钰滢 | 12-10 | 注册登录、提问、回答并采纳 | PR #124 已于 12-10 合并进 main；远端 `e2e/` 已含三条 spec（register-login / ask-question / answer-accept）+ Playwright 配置 | 部分 | 三条链路待在可跑环境复验通过（README 记 263 例通过、0 失败） |
 | D1 | 答辩演示文稿 | 邹园园 | 12-11 | 14 页，PPTX 与 PDF | main 无演示文稿，也无对应 open PR | ✗ | 按上台讲页分工出分页约稿，收齐初稿后出 PPTX + PDF |
 | D2 | 项目总结报告 | 李增艳 | 12-12 | 正文 15–30 页 PDF，8 章齐全 | main 无总结报告，也无对应 open PR | ✗ | 分章供稿、统稿，补齐 8 章并导出 PDF |
-| D3 | 敏捷过程证据包 | 李增艳 | 12-11 | backlog、sprint 记录、燃尽图、站会记录 | PR [#134](https://github.com/hbuas-se-2026fall/cs2412-team08-campus-overflow/pull/134)（open）归档到 `docs/defense/D3-agile/`：product-backlog（35 故事 / 149 故事点）、sprint-0~4、`burndown/` 含 s0~s4 五张燃尽图、总燃尽、速度图与数据 CSV；main 另存 `docs/backlog`、`docs/scrum`、`docs/retro` 过程材料 | 部分 | 待 #134 非作者 Approve 后合并；仍缺独立的每日站会记录台账（站会内容散见 sprint / retro）；#134 自带旧版 `STATUS.md` 尚未剔除，合并前需去重（见阻塞项 1） |
-| D4 | 测试报告 | 秦悦 | 12-11 | 三层统计 + `D4-coverage/` + CI 记录 | `docs/quality/`：defect-list、regression-plan、regression-checklist、smoke-checklist、env-readiness-report、lab8-defect-log；PR #125（open）含 `docs/defense/D4-coverage/` JaCoCo 报告（html / csv / xml + README），目前仅 discovery 两模块 | 部分 | 待 #125 评审合并；覆盖率模块是否补齐到全量；缺 CI 记录归档（单测数 / 覆盖率 / 三个 job 状态） |
+| D3 | 敏捷过程证据包 | 李增艳 | 12-11 | backlog、sprint 记录、燃尽图、站会记录 | PR [#134](https://github.com/hbuas-se-2026fall/cs2412-team08-campus-overflow/pull/134)（open）归档到 `docs/defense/D3-agile/`：product-backlog（35 故事 / 149 故事点）、sprint-0~4、`burndown/` 含 s0~s4 五张燃尽图、总燃尽、速度图与数据 CSV；main 另存 `docs/backlog`、`docs/scrum`、`docs/retro` 过程材料；最新提交仍为 12-10 `eae67e5`，作者此后未再推送 | 部分 | 待 #134 非作者 Approve 后合并；仍缺独立的每日站会记录台账（站会内容散见 sprint / retro）；#134 自带旧版 `STATUS.md` 尚未剔除，合并前需去重（见阻塞项 1） |
+| D4 | 测试报告 | 秦悦 | 12-11 | 三层统计 + `D4-coverage/` + CI 记录 | `docs/quality/`：defect-list、regression-plan、regression-checklist、smoke-checklist、env-readiness-report、lab8-defect-log；PR [#125](https://github.com/hbuas-se-2026fall/cs2412-team08-campus-overflow/pull/125)（open）含 `docs/defense/D4-coverage/` JaCoCo 报告（html / csv / xml + README），覆盖 9 个模块（identity / qa / discovery / reputation 的 application+domain + shared-kernel），csv 实算行覆盖 1420/1532=92.7%、分支 502/614=81.8%；Actions 已有 `jacoco-html-report` artifact 持续归档 | 部分 | 已对 #125 提交 COMMENT 评审：采集提交 hash 无效且两处不一致、分支汇总分子多 2、PDF 引用断链、快照落后 main 两个 PR；作者尚未修改。覆盖率仍只覆盖 9 模块，其余 13 模块由集成 / e2e 覆盖；CI 归档仍缺单测数、覆盖率与三个 job 状态的汇总记录 |
 | D5 | Git 协作报告 | 张嘉雨 | 12-10 | 69 个 PR、合并 57 个，2 个 review 示例 | 已开 PR [#135](https://github.com/hbuas-se-2026fall/cs2412-team08-campus-overflow/pull/135)（`docs/defense-d5-report` → main，待评审）：`D5-Git协作报告.md` + 三图 + 导航索引；现行版本提交 154、PR 61、合并 54，本人 11 PR / 9 合并、评审 22 条，成员贡献统计、#106/#107 示例、时间分布、复盘与讲稿已附 | 部分 | 待 #135 非作者 Approve 后合并；统计按现行版本口径；分支规则未强制 CI 状态检查，已如实标注 |
 | D6 | 演示脚本与录屏 | 邹园园 | 12-12 | 模板 F 四部分，录屏 5 分钟内 | `docs/final/demo-script.md`：账号 / 预置数据 / 4 分 30 秒脚本 / 备查接口 / 风险兜底齐 | 部分 | 缺 5 分钟内演示录屏；脚本按最终彩排时长复核 |
 | D7 | 源码与部署说明 | 王钰滢 | 12-09 | README 与标签一致，根目录一键启动 | `README.md`：双路线启动、请求链路、演示账号、版本账本；#138 同步更新 README 启动口径 | 部分 | 待 #138 合并后复核根目录一键启动说明是否可照做；README 版本口径与标签对齐 |
 | D8 | 个人贡献声明 | 各自 | 12-12 | 模板 G 结构，签名 PDF | main 仅 `docs/final/personal-summary.md`（秦悦一份，自由格式）；张嘉雨模板 G 草稿在本地 `docs/defense/D8-individual/personal-zhangjiayu.md`（未推远端，待补学号 / 最难问题 / AI 声明 / 签名） | 部分 | 其余成员按模板 G 各出一份；张嘉雨草稿补齐本人项后再开分支提交，签名后导 PDF |
 | D9 | 同伴互评表 | 各自 | 答辩后 24h | 独立提交，不组内传阅 | 无 | 无 | 答辩后 24h 内独立提交，不在组内传阅 |
-| 核查 | 仓库缺口核查与收口 | 张嘉雨 | 12-09 起每天 20:00，12-12 清零 | `docs/defense/STATUS.md` 打 ✓/✗ 贴群 | 本台账（#136，12-14 复查） | — | 收口期内每日 20:00 复核回填；截止已过，答辩前集中刷新一次，清零后贴群 |
+| 核查 | 仓库缺口核查与收口 | 张嘉雨 | 12-09 起每天 20:00，12-12 清零 | `docs/defense/STATUS.md` 打 ✓/✗ 贴群 | 本台账（#136，12-15 复查） | — | 收口期内每日 20:00 复核回填；截止已过，答辩前集中刷新一次，清零后贴群 |
 
 ## 二、协作数据口径（截至 2026-12-10，GitHub API 实拉，现行版本）
 
@@ -42,13 +42,14 @@
 - **2026-12-10 复查**：对照远端 main（2f11d98）逐项核查。D1 PPT、D2 总结报告仍缺；D3 缺燃尽图与站会台账；D4 覆盖率待 #125 合并、缺 CI 记录；D6 缺录屏；D8 仅秦悦一份、张嘉雨草稿待补本人项；D9 答辩后填。前置 A 标签 v1.0.0 与 compose 齐备，待干净环境复验。
 - **2026-12-13 复查**：main 仍为 2f11d98，无新合并；open PR 4 个：#125（D4 覆盖率）、#134（D3 敏捷包，燃尽图已补入）、#135（D5 报告）、#136（本台账）。D1 PPT、D2 报告仍无 PR；D6 仍缺录屏；D8 仅秦悦一份、张嘉雨草稿在本地未推。前置 A 根目录缺 `docker-compose.yml`、`v1.0-final` 标签未打，仍为阻塞项。
 - **2026-12-14 复查**：main 推进到 d88b085，PR #137（悬赏详情页对话框）已合并，评审提的重复入口隐藏、空名兜底两条建议已采纳；新增 open PR #138（根目录 compose 一键启动 + 种子补到 20 题，含 README/.env.example）。当前 open PR 5 个：#125、#134、#135、#136、#138。D1 PPT、D2 报告仍无 PR、无产物；D6 仍缺录屏；D8 仅秦悦一份、张嘉雨草稿本地未推。#134 自带旧 `STATUS.md` 尚未剔除；`v1.0-final` 标签仍未打。
+- **2026-12-15 复查**：main 仍为 d88b085，无新合并；open PR 5 个不变：#125、#134、#135、#136、#138。已分别对 #125（D4 覆盖率）、#138（根 compose + 种子）提交 COMMENT 评审，两位作者均尚未按意见修改、无新推送；#134 仍自带旧 `STATUS.md` 未剔除。D1 PPT、D2 报告仍无 PR、无产物；D6 仍缺录屏；D8 仅秦悦一份、张嘉雨草稿本地未推；远端标签仍只有 v1.0.0 / v0.9.0 / v0.3.0 / v0.1.0，`v1.0-final` 未打。
 
-## 三·补、阻塞项与合并风险（2026-12-14）
+## 三·补、阻塞项与合并风险（2026-12-15）
 
 1. **台账同名冲突（未解决）**：PR #134 仍自带一份旧版 `docs/defense/STATUS.md`（李增艳 12-10 09:40 草稿），与本台账（#136）同路径，合并时会冲突；已在 #134 评论提醒。建议 #134 剔除其自带 `STATUS.md`，台账统一由 #136 维护（与 #135 已做的去重一致）。
 2. **根目录 compose（待 #138 合并）**：根目录 `docker-compose.yml`、`.env.example` 与 README 启动口径在 #138 待合并；合并前评委在根目录执行 `docker compose up -d` 仍会失败。
 3. **标签未按要求**：最新标签为 `v1.0.0`，要求的 `v1.0-final` 未打；评委按标签抽查代码前需补齐。
-4. **演示种子数据（待 #138 合并）**：#138 已把 `DemoDataSeeder` 扩到 1 门课 / 6 账号 / 20 题 / 5 类标签；待合并后演示丰富度达标。
+4. **演示种子数据（待 #138 合并）**：#138 已把 `DemoDataSeeder` 扩到 1 门课 / 6 账号 / 20 题；种子标签去重约 35 个，compose / README 写的“5 类标签”口径待作者按 #138 评审意见核对；待合并后演示丰富度达标。
 
 ## 四、上台讲分工（第 10 页 · Git 协作 · 0.5 分钟）
 
