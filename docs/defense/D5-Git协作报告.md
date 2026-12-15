@@ -125,7 +125,7 @@ git log --no-merges --date=short --pretty=format:'%ad' main | sort | uniq -c
 | PR | 作者 | 评审人 | 评审意见摘要 | 作者的修改 | 修改提交 |
 | --- | --- | --- | --- | --- | --- |
 | [#106](https://github.com/hbuas-se-2026fall/cs2412-team08-campus-overflow/pull/106) | 邹园园 | 张嘉雨、王钰滢 | 建议补缺账户口径：`summary` 缺失补 0、`reputations` 批量不补默认值，两者差异应有用例覆盖 | 补充声誉批量查询缺失用户用例，补齐缺账户口径 | `b1b16a5` |
-| [#107](https://github.com/hbuas-se-2026fall/cs2412-team08-campus-overflow/pull/107) | 王钰滢 | 邹园园、张嘉雨 | 6 条门禁启用前建议：`-N` 口径、跳过条件补 host、3 个 Bugs 登记、覆盖率口径、gate 定义落库、模块范围随 Sprint 收宽 | 建议项登记为门禁启用前补齐；第二个提交为同步主干（合并 #102/#103/#105/#106），未在本 PR 改动 | `62a5f15`（同步主干） |
+| [#119](https://github.com/hbuas-se-2026fall/cs2412-team08-campus-overflow/pull/119) | 邹园园 | 张嘉雨 | README 三处口径建议：ADR 条数与索引死链、文档计数核不到对应口径、测试方法数与运行用例数混写 | 按意见修正 README：测试口径改为 264 个测试方法（261 `@Test` + 3 `@ParameterizedTest`），文档计数细化分类，ADR 索引补 010/011 | `d16c3b7` |
 
 ### 示例一：PR #106（声誉模块边界测试）
 
@@ -142,23 +142,20 @@ git log --no-merges --date=short --pretty=format:'%ad' main | sort | uniq -c
 
 > 后续核对：建议 1 的两组口径在作者提交 `b1b16a5` 已补齐（缺账户记零、批量不补默认值均有用例覆盖）。
 
-### 示例二：PR #107（SonarQube 质量门禁与 JaCoCo 报告）
+### 示例二：PR #119（README 交付状态重写）
 
-- 结论：**APPROVED**；Secrets 未配置时 Sonar 步骤自动跳过，不阻塞现有 CI 绿线。
+- 结论：**APPROVED**；纯文档改动，方向可合；作者按意见回填三处统计口径后通过。
 
 **评审意见摘录（本人）**
 
-> 总体：通过（APPROVED），无阻塞问题。Secrets 未配置时 Sonar 步骤自动跳过，不影响现有 CI 绿线。
-> 本地验证：父 pom `mvn -N validate` BUILD SUCCESS；`ci.yml` 与 compose YAML 语法均 OK；Sonar 插件 5.1.0.4751 为 Maven Central 真实版本。
-> 核对一致：渐进门禁与 ADR-010 决策一致（单测 / 覆盖率收窄 `SPRINT_MODULES`，编译与 ArchUnit 全量，集成测试 continue-on-error）；JaCoCo HTML 归档路径与交付物对齐；job 级 env 注入规避了 if 不能直接引用 secrets 的限制；新 compose 与既有配置无重复。
+> 总体：纯文档改动，方向可合；3 处统计数字建议回填准确后再定。已核对一致：演示账号 6 个与 `DemoDataSeeder` 一致；前端 6 例 Vitest、11 个页面；覆盖率 qa 99.0 / reputation 89.3 / discovery 79.6 / identity 72.0 与 `sprint-4` 记录一致；标签账本与远端 tag 一致；路线 A/B 命令与 compose、`.env.example` 一致。
 >
-> 建议级（Step3 门禁启用前补齐）：
-> 1. `-N` 口径不一致：pom 注释与 `sonar-project.properties` 本地用法写 `mvn -N sonar:sonar`，CI 为聚合递归；多模块扫描应在聚合根不带 `-N`，`inherited=false` 已防子模块重复绑定；
-> 2. 跳过条件补 host：`if` 只判 `SONAR_TOKEN`，配了 token 漏 `SONAR_HOST_URL` 会回退 `localhost:9000`，建议 token 与 host 都非空才执行；
-> 3. 3 个 Bugs 登记处置：门禁 Bugs>0 即失败，基线 3 Bugs，启用 `qualitygate.wait` 后会拦红，需登记位置 / 责任人；
-> 4. Sonar 覆盖率口径：verify 只跑 `SPRINT_MODULES`，`sonar.sources` 列全部 6 模块，未跑模块无 jacoco.xml 会被低估，启用前统一全量 verify 或限定扫描范围；
-> 5. 门禁阈值不在仓库可核验：70% 覆盖率、Bugs/Vuln 条件配在 SonarQube 服务端 Quality Gate，建议在 PR 或 ADR 记录 gate 定义；
-> 6. `SPRINT_MODULES` 当前近似 S1 范围，后续随 Sprint 收宽；PR 补 `Closes #` 关联 Issue。
+> 建议修正（非代码阻塞）：
+> 1. ADR 条数与死链：正文三处「11 条」与索引 9 条、实际落盘口径互不一致，001–008 链接点开 404，010 未进索引；
+> 2. 文档计数：73 份 / 13 目录在仓库核不到对应口径，建议按 `docs/` 实际重新统计回填；
+> 3. 测试口径：「265 个 `@Test`」把测试方法数与运行用例数混写，建议分开写。
+
+> 后续核对：作者在提交 `d16c3b7` 修正 README——测试口径改为「264 个测试方法（261 `@Test` + 3 `@ParameterizedTest`）」，文档计数按 Markdown / feature / 图 / PDF / CSV 分类细化，并在 ADR 索引补齐 010、011；本人复核后结论为 APPROVED。
 
 ## 七、提交时间分布
 
@@ -196,4 +193,4 @@ git log --no-merges --date=short --pretty=format:'%ad' main | sort | uniq -c
 
 ## 十、上台讲稿（第 10 页 · Git 协作 · 0.5 分钟）
 
-> 协作上全队走 GitHub Flow：所有改动开 feature 分支、提 PR，经一名非作者评审 Approve 后合主干，不直推 main。现行版本累计 154 次提交、61 个 PR、合并 54 个；我本人发起 11 个 PR、合并 9 个，并在 18 个 PR 上提交了 22 条评审，重点核对领域层边界、事务与异常码、测试断言是否落到具体状态。评审意见分阻塞与建议两级，阻塞项改完复核，建议项登记到收口清单跟进。
+> 协作上全队走 GitHub Flow：所有改动开 feature 分支、提 PR，经一名非作者评审 Approve 后合主干，不直推 main。现行版本累计 150 余次提交、近 60 个合并 PR；我本人发起 11 个 PR、合并 9 个，并在 18 个 PR 上提交了 22 条评审，重点核对领域层边界、事务与异常码、测试断言是否落到具体状态。评审意见分阻塞与建议两级，阻塞项改完复核，建议项登记到收口清单跟进。
