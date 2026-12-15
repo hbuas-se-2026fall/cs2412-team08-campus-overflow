@@ -1,0 +1,92 @@
+# 根目录一键启动（评委验收口径）：docker compose up -d --build
+#
+# 默认 dev + demo：不填任何环境变量也能起来，空库会自动写入演示数据（20 题 / 5 类标签 / 3 类账号）。
+# 要按生产口径跑，复制 .env.example 为 .env 后把 SPRING_PROFILES 改成 prod，并注入自己的 CO_FIELD_KEY。
+#
+# 监控三件套（Prometheus / Grafana / Alertmanager）仍放在 deploy/docker-compose.yml：
+#   docker compose -f deploy/docker-compose.yml --profile observability up -d --build
+name: campus-overflow
+
+services:
+  mysql:
+    image: mysql:8.0.39
+    container_name: co-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --ngram-token-size=2               # 中文全文检索（ADR-005）
+      - --innodb-ft-enable-stopword=0
+      - --default-time-zone=+00:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_pwd}
+      MYSQL_DATABASE: campus_overflow
+      MYSQL_USER: campus
+      MYSQL_PASSWORD: ${DB_PASSWORD:-campus_dev_pwd}
+    ports: ["${MYSQL_PORT:-3306}:3306"]
+    volumes: ["mysql-data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: co-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["${REDIS_PORT:-6379}:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    image: ${BACKEND_IMAGE:-campus-overflow-backend:local}
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    container_name: co-backend
+    restart: unless-stopped
+    environment:
+      # dev 段在 application.yml 里带着本地默认密钥；prod 段缺 CO_FIELD_KEY 会直接启动失败
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES:-dev,demo}
+      DB_HOST: mysql
+      DB_USER: campus
+      DB_PASSWORD: ${DB_PASSWORD:-campus_dev_pwd}
+      REDIS_HOST: redis
+      CO_FIELD_KEY: ${CO_FIELD_KEY:-GB7LwwDgcWpslCMsYtIkTbDrzER+IbjJwhtSu7LPz1I=}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TZ: UTC
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["${BACKEND_PORT:-8080}:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  web:
+    image: ${WEB_IMAGE:-campus-overflow-web:local}
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+    container_name: co-web
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_healthy }
+    ports: ["${WEB_PORT:-80}:80"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql-data:
+  redis-data:
