@@ -80,6 +80,27 @@ docs(readme): 补充 docker compose 启动说明
 
 图 4-1　成员提交贡献（Insights Contributors，时间范围 All、指标 commits；截图为仓库全历史画面，表内五人提交 50 / 39 / 29 / 18 / 18 为现行版本口径）
 
+### 统计命令
+
+下列命令在仓库根目录运行（PR / Review 统计需 GitHub CLI `gh`；Review 与 Issue 数另经 GitHub REST API 复核）。本仓经历 #13 reset，提交与 PR 均按现行版本分界（reset 之后、#18 起）过滤，第一版作废内容不计入。
+
+```bash
+# 每人提交数（不含合并提交）
+git shortlog -sne --no-merges main
+
+# 已合并 PR 按作者统计
+gh pr list --state merged --limit 500 \
+  --json author --jq '.[].author.login' | sort | uniq -c
+
+# 每人提交的 Review 次数
+gh pr list --state merged --limit 500 --json number --jq '.[].number' \
+  | xargs -I % gh api repos/hbuas-se-2026fall/cs2412-team08-campus-overflow/pulls/%/reviews \
+      --jq '.[].user.login' | sort | uniq -c
+
+# 按日期统计提交分布
+git log --no-merges --date=short --pretty=format:'%ad' main | sort | uniq -c
+```
+
 ## 五、本人现行版本贡献 PR
 
 > **版本分界**：项目在 2026-10-30 经 #13「reset to course framework」清空仓库、回到空仓库状态，第一版内容全部作废；自 #18（2026-10-31）起为现行版本。下表只列现行版本合入主干、属于答辩交付范围的 PR。
