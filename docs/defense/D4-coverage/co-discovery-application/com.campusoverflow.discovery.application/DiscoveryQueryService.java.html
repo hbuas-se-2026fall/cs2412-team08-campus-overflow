@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DiscoveryQueryService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Discovery 内容发现 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.discovery.application</a> &gt; <span class="el_source">DiscoveryQueryService.java</span></div><h1>DiscoveryQueryService.java</h1><pre class="source lang-java linenums">package com.campusoverflow.discovery.application;
+
+import com.campusoverflow.discovery.domain.search.RelatedQuestionPolicy;
+import com.campusoverflow.discovery.domain.search.SearchHit;
+import com.campusoverflow.discovery.domain.search.SearchIndex;
+import com.campusoverflow.discovery.domain.search.SearchPort;
+import com.campusoverflow.discovery.domain.search.SearchQuery;
+import com.campusoverflow.identity.api.IdentityApi;
+import com.campusoverflow.identity.api.UserSummary;
+import com.campusoverflow.shared.page.PageResult;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 用例：搜索与筛选、相关问题推荐。 */
+@Service
+@Transactional(readOnly = true)
+public class DiscoveryQueryService {
+
+    /** 相关问题候选池上限：先粗筛再交给领域策略精排。 */
+    private static final int CANDIDATE_LIMIT = 50;
+    /** 取不到用户资料时的兜底称呼（与通知中心保持一致）。 */
+    private static final String UNKNOWN_NAME = &quot;某同学&quot;;
+
+    private final SearchPort search;
+    private final SearchIndex index;
+    private final IdentityApi identity;
+
+<span class="fc" id="L30">    public DiscoveryQueryService(SearchPort search, SearchIndex index, IdentityApi identity) {</span>
+<span class="fc" id="L31">        this.search = search;</span>
+<span class="fc" id="L32">        this.index = index;</span>
+<span class="fc" id="L33">        this.identity = identity;</span>
+<span class="fc" id="L34">    }</span>
+
+    public PageResult&lt;SearchResultView&gt; search(SearchQuery query) {
+<span class="fc" id="L37">        PageResult&lt;SearchHit&gt; hits = search.search(query);</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">        if (hits.items().isEmpty()) {</span>
+<span class="nc" id="L39">            return hits.map(hit -&gt; toView(hit, null));</span>
+        }
+        // 批量取作者资料，避免逐条查询（N+1）
+<span class="fc" id="L42">        List&lt;Long&gt; authorIds = hits.items().stream().map(SearchHit::authorId).distinct().toList();</span>
+<span class="fc" id="L43">        Map&lt;Long, UserSummary&gt; authors = identity.findUsers(authorIds);</span>
+<span class="fc" id="L44">        return hits.map(hit -&gt; toView(hit, authors.get(hit.authorId())));</span>
+    }
+
+    public List&lt;RelatedQuestionView&gt; related(long questionId, int limit) {
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        if (limit &lt;= 0) {</span>
+<span class="nc" id="L49">            return List.of();</span>
+        }
+<span class="fc" id="L51">        List&lt;String&gt; tags = index.findTags(questionId);</span>
+<span class="pc bpc" id="L52" title="1 of 4 branches missed.">        if (tags == null || tags.isEmpty()) {</span>
+<span class="fc" id="L53">            return List.of();</span>
+        }
+<span class="fc" id="L55">        List&lt;SearchIndex.RelatedCandidate&gt; candidates =</span>
+<span class="fc" id="L56">                index.findCandidatesSharingTags(questionId, tags, CANDIDATE_LIMIT);</span>
+<span class="fc" id="L57">        return RelatedQuestionPolicy.rank(candidates, tags.size(), limit).stream()</span>
+<span class="fc" id="L58">                .map(c -&gt; new RelatedQuestionView(c.questionId(), c.title(), c.answerCount(), c.accepted(),</span>
+<span class="fc" id="L59">                        RelatedQuestionPolicy.jaccard(c.sharedTags(), tags.size(), c.tagCount())))</span>
+<span class="fc" id="L60">                .toList();</span>
+    }
+
+    private static SearchResultView toView(SearchHit hit, UserSummary author) {
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        SearchResultView.Author view = author == null</span>
+<span class="fc" id="L65">                ? new SearchResultView.Author(hit.authorId(), UNKNOWN_NAME, null, false)</span>
+<span class="fc" id="L66">                : new SearchResultView.Author(author.id(), author.displayName(),</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">                        author.role() == null ? null : author.role().name(), author.verified());</span>
+<span class="fc" id="L68">        return new SearchResultView(hit.questionId(), hit.title(), hit.snippet(), hit.tags(), hit.courseId(), view,</span>
+<span class="fc" id="L69">                hit.score(), hit.answerCount(), hit.accepted(), hit.bountyOpen(), hit.createdAt());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

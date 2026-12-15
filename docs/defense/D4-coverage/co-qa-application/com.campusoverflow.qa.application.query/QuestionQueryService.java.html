@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>QuestionQueryService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Q&amp;A 问答核心 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.qa.application.query</a> &gt; <span class="el_source">QuestionQueryService.java</span></div><h1>QuestionQueryService.java</h1><pre class="source lang-java linenums">package com.campusoverflow.qa.application.query;
+
+import com.campusoverflow.identity.api.CourseSummary;
+import com.campusoverflow.identity.api.IdentityApi;
+import com.campusoverflow.identity.api.UserSummary;
+import com.campusoverflow.qa.application.port.ContentRenderer;
+import com.campusoverflow.qa.application.port.QaReadModel;
+import com.campusoverflow.qa.application.port.QuestionListCache;
+import com.campusoverflow.qa.application.port.ViewCounter;
+import com.campusoverflow.shared.domain.NotFoundException;
+import com.campusoverflow.shared.page.PageRequest;
+import com.campusoverflow.shared.page.PageResult;
+import com.campusoverflow.shared.security.Actor;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 问答查询用例（读路径）。 */
+@Service
+@Transactional(readOnly = true)
+public class QuestionQueryService {
+
+    private static final int EXCERPT_LENGTH = 160;
+    /** 评论聚合时问题自身评论的分组键（回答评论按回答 ID 分组）。 */
+    private static final long QUESTION_KEY = -1L;
+
+    private final QaReadModel readModel;
+    private final IdentityApi identity;
+    private final ContentRenderer renderer;
+    private final ViewCounter viewCounter;
+    private final QuestionListCache cache;
+
+    public QuestionQueryService(QaReadModel readModel, IdentityApi identity, ContentRenderer renderer,
+<span class="fc" id="L42">                                ViewCounter viewCounter, QuestionListCache cache) {</span>
+<span class="fc" id="L43">        this.readModel = readModel;</span>
+<span class="fc" id="L44">        this.identity = identity;</span>
+<span class="fc" id="L45">        this.renderer = renderer;</span>
+<span class="fc" id="L46">        this.viewCounter = viewCounter;</span>
+<span class="fc" id="L47">        this.cache = cache;</span>
+<span class="fc" id="L48">    }</span>
+
+    public PageResult&lt;QuestionSummaryView&gt; list(Long courseId, PageRequest page) {
+<span class="fc" id="L51">        Optional&lt;PageResult&lt;QuestionSummaryView&gt;&gt; cached = cache.get(courseId, page);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (cached.isPresent()) {</span>
+<span class="fc" id="L53">            return cached.get();</span>
+        }
+<span class="fc" id="L55">        PageResult&lt;QuestionRow&gt; rows = readModel.listQuestions(courseId, page);</span>
+<span class="fc" id="L56">        Map&lt;Long, UserSummary&gt; authors = authorsOf(rows.items().stream().map(QuestionRow::authorId).toList());</span>
+<span class="fc" id="L57">        PageResult&lt;QuestionSummaryView&gt; result = rows.map(row -&gt; toSummary(row, authors.get(row.authorId())));</span>
+<span class="fc" id="L58">        cache.put(courseId, page, result);</span>
+<span class="fc" id="L59">        return result;</span>
+    }
+
+    public QuestionDetailView detail(long questionId, Actor actorOrNull) {
+<span class="fc" id="L63">        QuestionRow question = readModel.findQuestion(questionId)</span>
+<span class="fc" id="L64">                .orElseThrow(() -&gt; new NotFoundException(&quot;QA-4001&quot;, &quot;问题不存在或已删除&quot;));</span>
+<span class="fc" id="L65">        viewCounter.increment(questionId);</span>
+<span class="fc" id="L66">        List&lt;AnswerRow&gt; answerRows = orderedAnswers(readModel.findAnswers(questionId), question.acceptedAnswerId());</span>
+<span class="fc" id="L67">        List&lt;CommentRow&gt; commentRows = readModel.findComments(questionId);</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        long viewerId = actorOrNull == null ? 0L : actorOrNull.userId();</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        Map&lt;String, Integer&gt; votes = viewerId == 0L</span>
+<span class="fc" id="L70">                ? Map.of()</span>
+<span class="fc" id="L71">                : readModel.findMyVotes(viewerId, questionId, answerRows.stream().map(AnswerRow::id).toList());</span>
+
+<span class="fc" id="L73">        Map&lt;Long, UserSummary&gt; users = authorsOf(involvedUsers(question, answerRows, commentRows));</span>
+<span class="fc" id="L74">        Map&lt;Long, List&lt;CommentView&gt;&gt; groupedComments = splitComments(commentRows, users);</span>
+<span class="fc bfc" id="L75" title="All 4 branches covered.">        boolean viewerManages = viewerId != 0L &amp;&amp; identity.canManageCourse(viewerId, question.courseId());</span>
+<span class="fc bfc" id="L76" title="All 4 branches covered.">        boolean viewerIsAuthor = viewerId != 0L &amp;&amp; actorOrNull.is(question.authorId());</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        PermissionsView permissions = viewerId == 0L</span>
+<span class="fc" id="L78">                ? PermissionsView.NONE</span>
+<span class="fc bfc" id="L79" title="All 12 branches covered.">                : new PermissionsView(viewerIsAuthor || viewerManages, viewerIsAuthor || viewerManages,</span>
+                        viewerIsAuthor || viewerManages, viewerManages);
+
+<span class="fc" id="L82">        return new QuestionDetailView(question.id(), question.title(), question.body(),</span>
+<span class="fc" id="L83">                renderer.toSafeHtml(question.body()), question.tags(), courseOf(question.courseId()),</span>
+<span class="fc" id="L84">                AuthorView.of(question.authorId(), users.get(question.authorId())), question.score(),</span>
+<span class="fc" id="L85">                question.answerCount(), question.viewCount(), question.acceptedAnswerId(),</span>
+<span class="fc" id="L86">                votes.getOrDefault(voteKey(&quot;QUESTION&quot;, question.id()), 0), question.createdAt(),</span>
+<span class="fc" id="L87">                question.updatedAt(), permissions, groupedComments.get(QUESTION_KEY),</span>
+<span class="fc" id="L88">                answerViews(question, answerRows, users, votes, viewerId, viewerManages, actorOrNull, groupedComments));</span>
+    }
+
+    public List&lt;TagView&gt; popularTags(int limit) {
+<span class="fc" id="L92">        int safeLimit = Math.min(Math.max(limit, 1), 50);</span>
+<span class="fc" id="L93">        return readModel.popularTags(safeLimit);</span>
+    }
+
+    private QuestionSummaryView toSummary(QuestionRow row, UserSummary author) {
+<span class="fc" id="L97">        return new QuestionSummaryView(row.id(), row.title(), renderer.toPlainText(row.body(), EXCERPT_LENGTH),</span>
+<span class="fc" id="L98">                row.tags(), row.courseId(), AuthorView.of(row.authorId(), author), row.score(), row.answerCount(),</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">                row.viewCount(), row.acceptedAnswerId() != null, row.createdAt());</span>
+    }
+
+    private Map&lt;Long, UserSummary&gt; authorsOf(Collection&lt;Long&gt; userIds) {
+<span class="pc bpc" id="L103" title="2 of 4 branches missed.">        if (userIds == null || userIds.isEmpty()) {</span>
+<span class="nc" id="L104">            return Map.of();</span>
+        }
+<span class="fc" id="L106">        return identity.findUsers(new HashSet&lt;&gt;(userIds));</span>
+    }
+
+    private Set&lt;Long&gt; involvedUsers(QuestionRow question, List&lt;AnswerRow&gt; answers, List&lt;CommentRow&gt; comments) {
+<span class="fc" id="L110">        Set&lt;Long&gt; userIds = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L111">        userIds.add(question.authorId());</span>
+<span class="fc" id="L112">        answers.forEach(answer -&gt; {</span>
+<span class="fc" id="L113">            userIds.add(answer.authorId());</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">            if (answer.endorsedBy() != null) {</span>
+<span class="fc" id="L115">                userIds.add(answer.endorsedBy());</span>
+            }
+<span class="fc" id="L117">        });</span>
+<span class="fc" id="L118">        comments.forEach(comment -&gt; userIds.add(comment.authorId()));</span>
+<span class="fc" id="L119">        return userIds;</span>
+    }
+
+    private CourseRefView courseOf(Long courseId) {
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">        if (courseId == null) {</span>
+<span class="nc" id="L124">            return null;</span>
+        }
+<span class="fc" id="L126">        return identity.findCourse(courseId)</span>
+<span class="fc" id="L127">                .map((CourseSummary course) -&gt; new CourseRefView(course.id(), course.code(), course.name()))</span>
+<span class="fc" id="L128">                .orElse(null);</span>
+    }
+
+    private Map&lt;Long, List&lt;CommentView&gt;&gt; splitComments(List&lt;CommentRow&gt; rows, Map&lt;Long, UserSummary&gt; users) {
+<span class="fc" id="L132">        Map&lt;Long, List&lt;CommentView&gt;&gt; grouped = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L133">        List&lt;CommentView&gt; onQuestion = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        for (CommentRow row : rows) {</span>
+<span class="fc" id="L135">            CommentView view = new CommentView(row.id(), AuthorView.of(row.authorId(), users.get(row.authorId())),</span>
+<span class="fc" id="L136">                    row.parentId(), row.body(), row.createdAt());</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">            if (&quot;ANSWER&quot;.equals(row.targetType())) {</span>
+<span class="fc" id="L138">                grouped.computeIfAbsent(row.targetId(), key -&gt; new ArrayList&lt;&gt;()).add(view);</span>
+            } else {
+<span class="fc" id="L140">                onQuestion.add(view);</span>
+            }
+<span class="fc" id="L142">        }</span>
+<span class="fc" id="L143">        grouped.put(QUESTION_KEY, onQuestion);</span>
+<span class="fc" id="L144">        return grouped;</span>
+    }
+
+    private static List&lt;AnswerRow&gt; orderedAnswers(List&lt;AnswerRow&gt; rows, Long acceptedId) {
+<span class="fc" id="L148">        return rows.stream()</span>
+<span class="pc bpc" id="L149" title="1 of 4 branches missed.">                .sorted(Comparator.comparing((AnswerRow row) -&gt; acceptedId != null &amp;&amp; acceptedId == row.id() ? 0 : 1)</span>
+<span class="fc" id="L150">                        .thenComparing(Comparator.comparingInt(AnswerRow::score).reversed())</span>
+<span class="fc" id="L151">                        .thenComparing(AnswerRow::createdAt))</span>
+<span class="fc" id="L152">                .toList();</span>
+    }
+
+    private List&lt;AnswerView&gt; answerViews(QuestionRow question, List&lt;AnswerRow&gt; rows,
+                                         Map&lt;Long, UserSummary&gt; users, Map&lt;String, Integer&gt; votes, long viewerId,
+                                         boolean viewerManages, Actor actorOrNull,
+                                         Map&lt;Long, List&lt;CommentView&gt;&gt; groupedComments) {
+<span class="fc" id="L159">        Long acceptedId = question.acceptedAnswerId();</span>
+<span class="fc" id="L160">        List&lt;AnswerView&gt; views = new ArrayList&lt;&gt;(rows.size());</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        for (AnswerRow row : rows) {</span>
+<span class="pc bpc" id="L162" title="1 of 4 branches missed.">            boolean accepted = acceptedId != null &amp;&amp; acceptedId == row.id();</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            AuthorView endorsedBy = row.endorsedBy() == null</span>
+<span class="fc" id="L164">                    ? null</span>
+<span class="fc" id="L165">                    : AuthorView.of(row.endorsedBy(), users.get(row.endorsedBy()));</span>
+<span class="pc bpc" id="L166" title="2 of 6 branches missed.">            boolean canEdit = viewerId != 0L &amp;&amp; (viewerManages || actorOrNull.is(row.authorId()));</span>
+<span class="fc" id="L167">            views.add(new AnswerView(row.id(), row.body(), renderer.toSafeHtml(row.body()),</span>
+<span class="fc" id="L168">                    AuthorView.of(row.authorId(), users.get(row.authorId())), row.score(), accepted, endorsedBy,</span>
+<span class="fc" id="L169">                    votes.getOrDefault(voteKey(&quot;ANSWER&quot;, row.id()), 0), canEdit, row.createdAt(), row.updatedAt(),</span>
+<span class="fc" id="L170">                    groupedComments.getOrDefault(row.id(), List.of())));</span>
+<span class="fc" id="L171">        }</span>
+<span class="fc" id="L172">        return views;</span>
+    }
+
+    private static String voteKey(String targetType, long targetId) {
+<span class="fc" id="L176">        return targetType + &quot;:&quot; + targetId;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

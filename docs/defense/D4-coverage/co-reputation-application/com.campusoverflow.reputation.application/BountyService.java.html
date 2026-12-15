@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BountyService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Reputation 声誉与激励 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.reputation.application</a> &gt; <span class="el_source">BountyService.java</span></div><h1>BountyService.java</h1><pre class="source lang-java linenums">package com.campusoverflow.reputation.application;
+
+import com.campusoverflow.identity.api.IdentityApi;
+import com.campusoverflow.identity.api.UserSummary;
+import com.campusoverflow.qa.api.QaQueryApi;
+import com.campusoverflow.qa.api.QuestionRef;
+import com.campusoverflow.reputation.api.event.BountyAwardedEvent;
+import com.campusoverflow.reputation.api.event.BountyClosedEvent;
+import com.campusoverflow.reputation.api.event.BountyOpenedEvent;
+import com.campusoverflow.reputation.domain.Bounty;
+import com.campusoverflow.reputation.domain.BountyRepository;
+import com.campusoverflow.reputation.domain.ReputationAccount;
+import com.campusoverflow.reputation.domain.ReputationAccountRepository;
+import com.campusoverflow.reputation.domain.ReputationReason;
+import com.campusoverflow.shared.audit.AuditTrail;
+import com.campusoverflow.shared.domain.BusinessRuleException;
+import com.campusoverflow.shared.domain.ConflictException;
+import com.campusoverflow.shared.domain.NotFoundException;
+import com.campusoverflow.shared.event.EventIds;
+import com.campusoverflow.shared.event.IntegrationEventPublisher;
+import com.campusoverflow.shared.security.Actor;
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 用例：悬赏的发起、结算、到期退款。积分冻结与悬赏状态在同一事务中变更。 */
+@Service
+public class BountyService {
+
+    private final BountyRepository bounties;
+    private final ReputationAccountRepository accounts;
+    private final ReputationLedgerService ledgerService;
+    private final QaQueryApi qa;
+    private final IdentityApi identity;
+    private final IntegrationEventPublisher events;
+    private final AuditTrail audit;
+    private final Clock clock;
+
+    public BountyService(BountyRepository bounties, ReputationAccountRepository accounts,
+                         ReputationLedgerService ledgerService, QaQueryApi qa, IdentityApi identity,
+<span class="fc" id="L44">                         IntegrationEventPublisher events, AuditTrail audit, Clock clock) {</span>
+<span class="fc" id="L45">        this.bounties = bounties;</span>
+<span class="fc" id="L46">        this.accounts = accounts;</span>
+<span class="fc" id="L47">        this.ledgerService = ledgerService;</span>
+<span class="fc" id="L48">        this.qa = qa;</span>
+<span class="fc" id="L49">        this.identity = identity;</span>
+<span class="fc" id="L50">        this.events = events;</span>
+<span class="fc" id="L51">        this.audit = audit;</span>
+<span class="fc" id="L52">        this.clock = clock;</span>
+<span class="fc" id="L53">    }</span>
+
+    @Transactional
+    public long open(Actor actor, long questionId, int points, int days) {
+<span class="fc" id="L57">        QuestionRef q = qa.findQuestion(questionId)</span>
+<span class="pc" id="L58">                .orElseThrow(() -&gt; new NotFoundException(&quot;REP-4002&quot;, &quot;问题不存在&quot;));</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (q.acceptedAnswerId() != null) {</span>
+<span class="fc" id="L60">            throw new BusinessRuleException(&quot;REP-1005&quot;, &quot;问题已采纳，不能再发起悬赏&quot;);</span>
+        }
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        if (bounties.findOpenByQuestion(questionId).isPresent()) {</span>
+<span class="fc" id="L63">            throw new ConflictException(&quot;REP-2001&quot;, &quot;该问题已有进行中的悬赏&quot;);</span>
+        }
+<span class="nc" id="L65">        boolean canManage = identity.canManageCourse(actor.userId(), q.courseId());</span>
+<span class="nc" id="L66">        ReputationAccount sponsor = accounts.findByUserId(actor.userId())</span>
+<span class="nc" id="L67">                .orElseThrow(() -&gt; new NotFoundException(&quot;REP-4001&quot;, &quot;声誉账户不存在&quot;));</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">        Bounty bounty = Bounty.open(questionId, !q.deleted(), actor, canManage, points, days, clock.instant());</span>
+<span class="nc" id="L69">        sponsor.freezePoints(points);</span>
+<span class="nc" id="L70">        accounts.save(sponsor);</span>
+<span class="nc" id="L71">        bounties.save(bounty);</span>
+<span class="nc" id="L72">        events.publish(new BountyOpenedEvent(EventIds.next(), clock.instant(),</span>
+<span class="nc" id="L73">                bounty.id(), questionId, actor.userId(), points, bounty.expiresAt()));</span>
+<span class="nc" id="L74">        audit.record(&quot;BOUNTY_OPENED&quot;, actor.userId(), &quot;BOUNTY&quot;, String.valueOf(bounty.id()),</span>
+                &quot;points=&quot; + points);
+<span class="nc" id="L76">        return bounty.id();</span>
+    }
+
+    /** 由 AnswerAccepted 事件触发（在处理器事务内）。幂等：悬赏已结束则直接返回。 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void settleOnAccept(long questionId, long answerId, long winnerId, String sourceEventId) {
+<span class="fc" id="L82">        Optional&lt;Bounty&gt; opt = bounties.findOpenByQuestion(questionId);</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">        if (opt.isEmpty()) {</span>
+<span class="nc" id="L84">            return;</span>
+        }
+<span class="fc" id="L86">        Bounty bounty = opt.get();</span>
+<span class="fc" id="L87">        ReputationAccount sponsor = accounts.findByUserId(bounty.sponsorId()).orElse(null);</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (winnerId == bounty.sponsorId()) {</span>
+            // 发起人自己的回答被采纳：不能赢得自己的悬赏，关闭并退回冻结积分。
+<span class="fc" id="L90">            closeAndRefund(bounty, sponsor);</span>
+<span class="fc" id="L91">            return;</span>
+        }
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (sponsor == null) {</span>
+            // 发起人账户缺失：无法发放奖励，只关闭悬赏，不凭空产生悬赏积分。
+<span class="fc" id="L95">            closeAndRefund(bounty, null);</span>
+<span class="fc" id="L96">            return;</span>
+        }
+<span class="fc" id="L98">        bounty.award(answerId, winnerId, clock.instant());</span>
+<span class="fc" id="L99">        sponsor.spendFrozen(bounty.points());</span>
+<span class="fc" id="L100">        accounts.save(sponsor);</span>
+<span class="fc" id="L101">        ledgerService.record(winnerId, sourceEventId, ReputationReason.BOUNTY_AWARDED,</span>
+<span class="fc" id="L102">                bounty.points(), &quot;BOUNTY&quot;, bounty.id());</span>
+<span class="fc" id="L103">        bounties.save(bounty);</span>
+<span class="fc" id="L104">        events.publish(new BountyAwardedEvent(EventIds.next(), clock.instant(),</span>
+<span class="fc" id="L105">                bounty.id(), questionId, bounty.sponsorId(), winnerId, bounty.points()));</span>
+<span class="fc" id="L106">        audit.record(&quot;BOUNTY_AWARDED&quot;, bounty.sponsorId(), &quot;BOUNTY&quot;, String.valueOf(bounty.id()),</span>
+<span class="fc" id="L107">                &quot;winner=&quot; + winnerId + &quot;,points=&quot; + bounty.points());</span>
+<span class="fc" id="L108">    }</span>
+
+    /** 到期未采纳的悬赏：关闭并退回冻结积分。由定时任务调用。 */
+    @Transactional
+    public int expireDue() {
+<span class="fc" id="L113">        List&lt;Bounty&gt; due = bounties.findDue(clock.instant(), 100);</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        for (Bounty b : due) {</span>
+<span class="fc" id="L115">            ReputationAccount sponsor = accounts.findByUserId(b.sponsorId()).orElse(null);</span>
+<span class="fc" id="L116">            b.close(clock.instant());</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">            if (sponsor != null) {</span>
+<span class="fc" id="L118">                sponsor.refundFrozen(b.points());</span>
+<span class="fc" id="L119">                accounts.save(sponsor);</span>
+            }
+<span class="fc" id="L121">            bounties.save(b);</span>
+<span class="fc" id="L122">            events.publish(new BountyClosedEvent(EventIds.next(), clock.instant(),</span>
+<span class="fc" id="L123">                    b.id(), b.questionId(), b.sponsorId(), b.points()));</span>
+<span class="fc" id="L124">            audit.record(&quot;BOUNTY_CLOSED&quot;, b.sponsorId(), &quot;BOUNTY&quot;, String.valueOf(b.id()),</span>
+<span class="fc" id="L125">                    &quot;refundedPoints=&quot; + b.points());</span>
+<span class="fc" id="L126">        }</span>
+<span class="fc" id="L127">        return due.size();</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Optional&lt;BountyView&gt; latest(long questionId) {
+<span class="fc" id="L132">        return bounties.findLatestByQuestion(questionId).map(b -&gt; {</span>
+<span class="fc" id="L133">            String sponsorName = identity.findUser(b.sponsorId())</span>
+<span class="fc" id="L134">                    .map(UserSummary::displayName).orElse(&quot;&quot;);</span>
+<span class="fc" id="L135">            return new BountyView(b.id(), b.questionId(), b.sponsorId(), sponsorName, b.points(),</span>
+<span class="fc" id="L136">                    b.status().name(), b.createdAt(), b.expiresAt(), b.winnerId(), b.answerId());</span>
+        });
+    }
+
+    /** 关闭悬赏并退回冻结积分；账户缺失时只关闭悬赏、不做账务变更。 */
+    private void closeAndRefund(Bounty bounty, ReputationAccount sponsor) {
+<span class="fc" id="L142">        bounty.close(clock.instant());</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (sponsor != null) {</span>
+<span class="fc" id="L144">            sponsor.refundFrozen(bounty.points());</span>
+<span class="fc" id="L145">            accounts.save(sponsor);</span>
+        }
+<span class="fc" id="L147">        bounties.save(bounty);</span>
+<span class="fc" id="L148">        events.publish(new BountyClosedEvent(EventIds.next(), clock.instant(),</span>
+<span class="fc" id="L149">                bounty.id(), bounty.questionId(), bounty.sponsorId(), bounty.points()));</span>
+<span class="fc" id="L150">        audit.record(&quot;BOUNTY_CLOSED&quot;, bounty.sponsorId(), &quot;BOUNTY&quot;, String.valueOf(bounty.id()),</span>
+<span class="fc" id="L151">                &quot;refundedPoints=&quot; + bounty.points());</span>
+<span class="fc" id="L152">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

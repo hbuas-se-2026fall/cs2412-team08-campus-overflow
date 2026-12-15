@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>User.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Identity 身份与认证 :: domain（纯 Java）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.identity.domain</a> &gt; <span class="el_source">User.java</span></div><h1>User.java</h1><pre class="source lang-java linenums">package com.campusoverflow.identity.domain;
+
+import com.campusoverflow.shared.domain.BusinessRuleException;
+import com.campusoverflow.shared.domain.ConflictException;
+import com.campusoverflow.shared.domain.ForbiddenException;
+import com.campusoverflow.shared.domain.Guard;
+import com.campusoverflow.shared.security.Actor;
+import com.campusoverflow.shared.security.Role;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.regex.Pattern;
+
+/**
+ * 用户聚合根（校园身份）。
+ * &lt;ul&gt;
+ *   &lt;li&gt;username：学号/工号，登录凭据，属于个人信息，不对外展示；&lt;/li&gt;
+ *   &lt;li&gt;displayName：公开昵称，全局唯一，用于 @提及；&lt;/li&gt;
+ *   &lt;li&gt;verified：是否已通过学院管理员的校园身份认证（显示认证徽章）。&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+public class User {
+
+<span class="fc" id="L23">    private static final Pattern USERNAME = Pattern.compile(&quot;^[A-Za-z0-9]{4,20}$&quot;);</span>
+<span class="fc" id="L24">    private static final Pattern EMAIL_LOCAL = Pattern.compile(&quot;^[A-Za-z0-9._+-]+$&quot;);</span>
+<span class="fc" id="L25">    private static final Pattern EMAIL_LABEL = Pattern.compile(&quot;^[A-Za-z0-9-]+$&quot;);</span>
+    private static final String EMAIL_ERROR_CODE = &quot;ID-1003&quot;;
+    private static final String EMAIL_ERROR_MESSAGE = &quot;邮箱格式不正确&quot;;
+
+    private Long id;
+    private final String username;
+    private String displayName;
+    private String email;
+    private final String passwordHash;
+    private Role role;
+    private UserStatus status;
+    private boolean verified;
+    private final String college;
+    private final String className;
+    private final Instant createdAt;
+    private final long version;
+
+    private User(Long id, String username, String displayName, String email, String passwordHash, Role role,
+<span class="fc" id="L43">                 UserStatus status, boolean verified, String college, String className, Instant createdAt, long version) {</span>
+<span class="fc" id="L44">        this.id = id;</span>
+<span class="fc" id="L45">        this.username = username;</span>
+<span class="fc" id="L46">        this.displayName = displayName;</span>
+<span class="fc" id="L47">        this.email = email;</span>
+<span class="fc" id="L48">        this.passwordHash = passwordHash;</span>
+<span class="fc" id="L49">        this.role = role;</span>
+<span class="fc" id="L50">        this.status = status;</span>
+<span class="fc" id="L51">        this.verified = verified;</span>
+<span class="fc" id="L52">        this.college = college;</span>
+<span class="fc" id="L53">        this.className = className;</span>
+<span class="fc" id="L54">        this.createdAt = createdAt;</span>
+<span class="fc" id="L55">        this.version = version;</span>
+<span class="fc" id="L56">    }</span>
+
+    /** 学生自助注册：角色固定为学生，待管理员完成校园身份认证。 */
+    public static User register(String username, String displayName, String email, String passwordHash,
+                                String college, String className, Instant now) {
+<span class="fc" id="L61">        return new User(null, checkUsername(username), checkDisplayName(displayName), checkEmail(email),</span>
+<span class="fc" id="L62">                Objects.requireNonNull(passwordHash), Role.STUDENT, UserStatus.ACTIVE, false,</span>
+<span class="fc" id="L63">                optional(college, 50), optional(className, 50), now, 0);</span>
+    }
+
+    /** 管理员创建教职工账号（教师/助教/管理员），创建即视为已认证。 */
+    public static User createStaff(Actor admin, String username, String displayName, String email,
+                                   String passwordHash, Role role, String college, Instant now) {
+<span class="fc" id="L69">        requireAdmin(admin);</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        if (role == Role.STUDENT) {</span>
+<span class="fc" id="L71">            throw new BusinessRuleException(&quot;ID-1005&quot;, &quot;学生账号请通过注册流程创建&quot;);</span>
+        }
+<span class="fc" id="L73">        return new User(null, checkUsername(username), checkDisplayName(displayName), checkEmail(email),</span>
+<span class="fc" id="L74">                Objects.requireNonNull(passwordHash), role, UserStatus.ACTIVE, true,</span>
+<span class="fc" id="L75">                optional(college, 50), null, now, 0);</span>
+    }
+
+    /** 由持久化层重建聚合，不做业务校验。 */
+    public static User reconstitute(Long id, String username, String displayName, String email, String passwordHash,
+                                    Role role, UserStatus status, boolean verified, String college,
+                                    String className, Instant createdAt, long version) {
+<span class="fc" id="L82">        return new User(id, username, displayName, email, passwordHash, role, status, verified, college,</span>
+                className, createdAt, version);
+    }
+
+    /** 管理员完成校园身份认证。 */
+    public void verify(Actor actor) {
+<span class="fc" id="L88">        requireAdmin(actor);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (verified) {</span>
+<span class="fc" id="L90">            throw new ConflictException(&quot;ID-2006&quot;, &quot;该用户已完成认证&quot;);</span>
+        }
+<span class="fc" id="L92">        this.verified = true;</span>
+<span class="fc" id="L93">    }</span>
+
+    public void changeRole(Actor actor, Role newRole) {
+<span class="fc" id="L96">        requireAdmin(actor);</span>
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">        if (actor.is(requireId())) {</span>
+<span class="fc" id="L98">            throw new BusinessRuleException(&quot;ID-1006&quot;, &quot;不能修改自己的角色&quot;);</span>
+        }
+<span class="nc" id="L100">        this.role = Objects.requireNonNull(newRole);</span>
+<span class="nc" id="L101">    }</span>
+
+    public void disable(Actor actor) {
+<span class="nc" id="L104">        requireAdmin(actor);</span>
+<span class="nc bnc" id="L105" title="All 2 branches missed.">        if (actor.is(requireId())) {</span>
+<span class="nc" id="L106">            throw new BusinessRuleException(&quot;ID-1007&quot;, &quot;不能禁用自己的账号&quot;);</span>
+        }
+<span class="nc" id="L108">        this.status = UserStatus.DISABLED;</span>
+<span class="nc" id="L109">    }</span>
+
+    /** 用户更新自己的公开资料（昵称、邮箱）。username 与 college/className 不可自助修改。 */
+    public void updateProfile(Actor actor, String newDisplayName, String newEmail) {
+<span class="nc bnc" id="L113" title="All 2 branches missed.">        if (!actor.is(requireId())) {</span>
+<span class="nc" id="L114">            throw new ForbiddenException(&quot;ID-3002&quot;, &quot;只能修改自己的资料&quot;);</span>
+        }
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        if (this.status == UserStatus.DISABLED) {</span>
+<span class="nc" id="L117">            throw new BusinessRuleException(&quot;ID-1008&quot;, &quot;账号已禁用，无法修改资料&quot;);</span>
+        }
+<span class="nc" id="L119">        this.displayName = checkDisplayName(newDisplayName);</span>
+<span class="nc" id="L120">        this.email = checkEmail(newEmail);</span>
+<span class="nc" id="L121">    }</span>
+
+    public boolean canLogin() {
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">        return status == UserStatus.ACTIVE;</span>
+    }
+
+    private long requireId() {
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">        if (id == null) {</span>
+<span class="nc" id="L129">            throw new IllegalStateException(&quot;用户尚未持久化&quot;);</span>
+        }
+<span class="fc" id="L131">        return id;</span>
+    }
+
+    private static void requireAdmin(Actor actor) {
+<span class="pc bpc" id="L135" title="1 of 4 branches missed.">        if (actor == null || !actor.isAdmin()) {</span>
+<span class="fc" id="L136">            throw new ForbiddenException(&quot;ID-3001&quot;, &quot;仅管理员可执行该操作&quot;);</span>
+        }
+<span class="fc" id="L138">    }</span>
+
+    private static String checkUsername(String username) {
+<span class="pc bpc" id="L141" title="1 of 4 branches missed.">        if (username == null || !USERNAME.matcher(username).matches()) {</span>
+<span class="fc" id="L142">            throw new BusinessRuleException(&quot;ID-1001&quot;, &quot;学号/工号应为 4–20 位字母或数字&quot;);</span>
+        }
+<span class="fc" id="L144">        return username;</span>
+    }
+
+    private static String checkDisplayName(String displayName) {
+<span class="fc" id="L148">        String v = Guard.requireText(displayName, 2, 20, &quot;ID-1002&quot;, &quot;昵称&quot;);</span>
+<span class="pc bpc" id="L149" title="1 of 4 branches missed.">        if (v.contains(&quot;@&quot;) || v.contains(&quot; &quot;)) {</span>
+<span class="fc" id="L150">            throw new BusinessRuleException(&quot;ID-1002&quot;, &quot;昵称不能包含 @ 或空格&quot;);</span>
+        }
+<span class="fc" id="L152">        return v;</span>
+    }
+
+    private static String checkEmail(String email) {
+<span class="pc bpc" id="L156" title="1 of 4 branches missed.">        if (email == null || email.length() &gt; 100) {</span>
+<span class="fc" id="L157">            throw new BusinessRuleException(EMAIL_ERROR_CODE, EMAIL_ERROR_MESSAGE);</span>
+        }
+<span class="fc" id="L159">        int at = email.indexOf('@');</span>
+<span class="pc bpc" id="L160" title="1 of 6 branches missed.">        if (at &lt; 1 || at != email.lastIndexOf('@') || at == email.length() - 1) {</span>
+<span class="fc" id="L161">            throw new BusinessRuleException(EMAIL_ERROR_CODE, EMAIL_ERROR_MESSAGE);</span>
+        }
+<span class="fc" id="L163">        String local = email.substring(0, at);</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        if (!EMAIL_LOCAL.matcher(local).matches()) {</span>
+<span class="fc" id="L165">            throw new BusinessRuleException(EMAIL_ERROR_CODE, EMAIL_ERROR_MESSAGE);</span>
+        }
+<span class="fc" id="L167">        String[] labels = email.substring(at + 1).split(&quot;\\.&quot;, -1);</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        if (labels.length &lt; 2) {</span>
+<span class="fc" id="L169">            throw new BusinessRuleException(EMAIL_ERROR_CODE, EMAIL_ERROR_MESSAGE);</span>
+        }
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        for (String label : labels) {</span>
+<span class="fc bfc" id="L172" title="All 6 branches covered.">            if (label.isEmpty() || label.length() &gt; 63 || !EMAIL_LABEL.matcher(label).matches()) {</span>
+<span class="fc" id="L173">                throw new BusinessRuleException(EMAIL_ERROR_CODE, EMAIL_ERROR_MESSAGE);</span>
+            }
+        }
+<span class="fc" id="L176">        return email.toLowerCase();</span>
+    }
+
+    private static String optional(String value, int max) {
+<span class="pc bpc" id="L180" title="1 of 4 branches missed.">        if (value == null || value.isBlank()) {</span>
+<span class="fc" id="L181">            return null;</span>
+        }
+<span class="fc" id="L183">        String v = value.strip();</span>
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">        return v.length() &gt; max ? v.substring(0, max) : v;</span>
+    }
+
+    /** 仅供持久化层在首次保存后回填主键。 */
+    public void assignId(long id) {
+<span class="pc bpc" id="L189" title="1 of 2 branches missed.">        if (this.id != null) {</span>
+<span class="nc" id="L190">            throw new IllegalStateException(&quot;ID 已分配&quot;);</span>
+        }
+<span class="fc" id="L192">        this.id = id;</span>
+<span class="fc" id="L193">    }</span>
+
+<span class="nc" id="L195">    public Long id() { return id; }</span>
+<span class="nc" id="L196">    public String username() { return username; }</span>
+<span class="nc" id="L197">    public String displayName() { return displayName; }</span>
+<span class="fc" id="L198">    public String email() { return email; }</span>
+<span class="nc" id="L199">    public String passwordHash() { return passwordHash; }</span>
+<span class="fc" id="L200">    public Role role() { return role; }</span>
+<span class="nc" id="L201">    public UserStatus status() { return status; }</span>
+<span class="fc" id="L202">    public boolean verified() { return verified; }</span>
+<span class="nc" id="L203">    public String college() { return college; }</span>
+<span class="nc" id="L204">    public String className() { return className; }</span>
+<span class="nc" id="L205">    public Instant createdAt() { return createdAt; }</span>
+<span class="nc" id="L206">    public long version() { return version; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

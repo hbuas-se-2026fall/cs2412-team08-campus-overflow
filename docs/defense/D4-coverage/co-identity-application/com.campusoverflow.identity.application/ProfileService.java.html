@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProfileService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Identity 身份与认证 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.identity.application</a> &gt; <span class="el_source">ProfileService.java</span></div><h1>ProfileService.java</h1><pre class="source lang-java linenums">package com.campusoverflow.identity.application;
+
+import com.campusoverflow.identity.domain.User;
+import com.campusoverflow.identity.domain.UserRepository;
+import com.campusoverflow.shared.audit.AuditTrail;
+import com.campusoverflow.shared.domain.ConflictException;
+import com.campusoverflow.shared.domain.NotFoundException;
+import com.campusoverflow.shared.security.Actor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 用例：用户更新自己的公开资料（昵称、邮箱）。 */
+@Service
+public class ProfileService {
+
+    private final UserRepository users;
+    private final AuditTrail audit;
+    private final UserQueryService userQuery;
+
+<span class="fc" id="L20">    public ProfileService(UserRepository users, AuditTrail audit, UserQueryService userQuery) {</span>
+<span class="fc" id="L21">        this.users = users;</span>
+<span class="fc" id="L22">        this.audit = audit;</span>
+<span class="fc" id="L23">        this.userQuery = userQuery;</span>
+<span class="fc" id="L24">    }</span>
+
+    @Transactional
+    public MeView updateProfile(Actor actor, UpdateProfileCommand cmd) {
+<span class="fc" id="L28">        User user = users.findById(actor.userId())</span>
+<span class="fc" id="L29">                .orElseThrow(() -&gt; new NotFoundException(&quot;ID-4001&quot;, &quot;用户不存在&quot;));</span>
+<span class="fc" id="L30">        String oldDisplayName = user.displayName();</span>
+<span class="fc" id="L31">        String oldEmail = user.email();</span>
+        // 昵称/邮箱唯一性校验（排除自己；邮箱大小写不敏感，由仓储按小写比对）
+<span class="fc" id="L33">        String normEmail = cmd.email().toLowerCase();</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (users.existsByDisplayName(cmd.displayName())</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">                &amp;&amp; !cmd.displayName().equalsIgnoreCase(user.displayName())) {</span>
+<span class="fc" id="L36">            throw new ConflictException(&quot;ID-2002&quot;, &quot;该昵称已被使用&quot;);</span>
+        }
+<span class="pc bpc" id="L38" title="1 of 4 branches missed.">        if (users.existsByEmail(normEmail) &amp;&amp; !normEmail.equalsIgnoreCase(user.email())) {</span>
+<span class="fc" id="L39">            throw new ConflictException(&quot;ID-2003&quot;, &quot;该邮箱已被使用&quot;);</span>
+        }
+<span class="fc" id="L41">        user.updateProfile(actor, cmd.displayName(), cmd.email());</span>
+<span class="fc" id="L42">        users.save(user);</span>
+<span class="fc" id="L43">        audit.record(&quot;PROFILE_UPDATED&quot;, actor.userId(), &quot;USER&quot;, String.valueOf(user.id()),</span>
+<span class="fc" id="L44">                oldDisplayName + &quot; -&gt; &quot; + user.displayName() + &quot;; &quot;</span>
+<span class="fc" id="L45">                        + maskEmail(oldEmail) + &quot; -&gt; &quot; + maskEmail(user.email()));</span>
+        // 复用 UserQueryService.me 组装完整 MeView（含课程徽章），与 GET /me 返回一致
+<span class="fc" id="L47">        return userQuery.me(user.id());</span>
+    }
+
+    private static String maskEmail(String email) {
+<span class="pc bpc" id="L51" title="2 of 4 branches missed.">        if (email == null || !email.contains(&quot;@&quot;)) {</span>
+<span class="nc" id="L52">            return email;</span>
+        }
+<span class="fc" id="L54">        int at = email.indexOf('@');</span>
+<span class="fc" id="L55">        return email.charAt(0) + &quot;***&quot; + email.substring(at);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

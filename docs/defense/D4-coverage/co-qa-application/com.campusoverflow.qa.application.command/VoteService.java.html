@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VoteService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Q&amp;A 问答核心 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.qa.application.command</a> &gt; <span class="el_source">VoteService.java</span></div><h1>VoteService.java</h1><pre class="source lang-java linenums">package com.campusoverflow.qa.application.command;
+
+import com.campusoverflow.qa.api.event.VoteCastEvent;
+import com.campusoverflow.qa.domain.Answer;
+import com.campusoverflow.qa.domain.AnswerRepository;
+import com.campusoverflow.qa.domain.Question;
+import com.campusoverflow.qa.domain.QuestionRepository;
+import com.campusoverflow.qa.domain.TargetType;
+import com.campusoverflow.qa.domain.Vote;
+import com.campusoverflow.qa.domain.VoteRepository;
+import com.campusoverflow.shared.domain.NotFoundException;
+import com.campusoverflow.shared.event.EventIds;
+import com.campusoverflow.shared.event.IntegrationEventPublisher;
+import com.campusoverflow.shared.security.Actor;
+import java.time.Clock;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 用例：投票 / 改投 / 撤销（value ∈ {-1, 0, 1}，0 表示撤销）。
+ * 发布的事件同时携带旧值与新值，下游据此计算声誉增量。
+ */
+@Service
+public class VoteService {
+
+    private final VoteRepository votes;
+    private final QuestionRepository questions;
+    private final AnswerRepository answers;
+    private final IntegrationEventPublisher events;
+    private final Clock clock;
+
+    public VoteService(VoteRepository votes, QuestionRepository questions, AnswerRepository answers,
+<span class="fc" id="L33">                       IntegrationEventPublisher events, Clock clock) {</span>
+<span class="fc" id="L34">        this.votes = votes;</span>
+<span class="fc" id="L35">        this.questions = questions;</span>
+<span class="fc" id="L36">        this.answers = answers;</span>
+<span class="fc" id="L37">        this.events = events;</span>
+<span class="fc" id="L38">        this.clock = clock;</span>
+<span class="fc" id="L39">    }</span>
+
+<span class="fc" id="L41">    public record VoteResult(int myVote, int scoreDelta) {</span>
+    }
+
+<span class="fc" id="L44">    private record Target(long authorId, long questionId) {</span>
+    }
+
+    @Transactional
+    public VoteResult cast(Actor actor, TargetType type, long targetId, int value) {
+<span class="fc" id="L49">        Target target = resolve(type, targetId);</span>
+<span class="fc" id="L50">        long voterId = actor.userId();</span>
+<span class="fc" id="L51">        Vote existing = votes.find(voterId, type, targetId).orElse(null);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        int oldValue = existing == null ? 0 : existing.value();</span>
+
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (oldValue == value) {</span>
+<span class="fc" id="L55">            return new VoteResult(value, 0);</span>
+        }
+
+        int delta;
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (existing == null) {</span>
+<span class="fc" id="L60">            Vote vote = Vote.cast(voterId, target.authorId(), type, targetId, value, clock.instant());</span>
+<span class="fc" id="L61">            votes.save(vote);</span>
+<span class="fc" id="L62">            delta = value;</span>
+<span class="fc" id="L63">        } else {</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            if (value == 0) {</span>
+<span class="fc" id="L65">                votes.delete(existing);</span>
+            } else {
+<span class="fc" id="L67">                existing.change(value, clock.instant());</span>
+<span class="fc" id="L68">                votes.save(existing);</span>
+            }
+<span class="fc" id="L70">            delta = value - oldValue;</span>
+        }
+
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        if (delta != 0) {</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            if (type == TargetType.QUESTION) {</span>
+<span class="fc" id="L75">                questions.adjustScore(targetId, delta);</span>
+            } else {
+<span class="fc" id="L77">                answers.adjustScore(targetId, delta);</span>
+            }
+        }
+
+<span class="fc" id="L81">        events.publish(new VoteCastEvent(EventIds.next(), clock.instant(),</span>
+<span class="fc" id="L82">                type.name(), targetId, target.authorId(), voterId, target.questionId(), oldValue, value));</span>
+
+<span class="fc" id="L84">        return new VoteResult(value, delta);</span>
+    }
+
+    private Target resolve(TargetType type, long targetId) {
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (type == TargetType.QUESTION) {</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">            Question q = questions.findById(targetId).filter(x -&gt; !x.isDeleted())</span>
+<span class="fc" id="L90">                    .orElseThrow(() -&gt; new NotFoundException(&quot;QA-4001&quot;, &quot;问题不存在&quot;));</span>
+<span class="fc" id="L91">            return new Target(q.authorId(), q.id());</span>
+        } else {
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">            Answer a = answers.findById(targetId).filter(x -&gt; !x.isDeleted())</span>
+<span class="pc" id="L94">                    .orElseThrow(() -&gt; new NotFoundException(&quot;QA-4002&quot;, &quot;回答不存在&quot;));</span>
+<span class="fc" id="L95">            return new Target(a.authorId(), a.questionId());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
